@@ -5,6 +5,7 @@ import { createRequire } from 'module'
 import { defineConfig, loadEnv, type Rollup } from 'vite'
 import { versionInfoUtil } from '../../common/utils/versionInfoUtil'
 import { commonEnvPlugin } from '../../common/vite/commonEnvPlugin'
+import { appUpdatePwaOptions } from '../../common/vite/appUpdatePwa'
 import { localApiServerDiscoveryPlugin } from '../../common/vite/localApiServerDiscoveryPlugin'
 import { ideTraceVue } from 'chrome-ide-trace/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -117,14 +118,8 @@ export default defineConfig(({ mode }) => {
     localApiServerDiscoveryPlugin(),
     vue(),
     legacy(),
-    VitePWA({
-      registerType: "autoUpdate",
-      selfDestroying: true,
-      manifest: manifest as any,
-      devOptions: {
-        enabled: true
-      }
-    })
+    // The framework's detect-only update worker: no caching; useAppUpdate (App.vue) registers it.
+    VitePWA(appUpdatePwaOptions({ manifest }))
   ],
   define: {
     'import.meta.env.VITE_APP_VERSION_INFO': JSON.stringify(JSON.stringify(versionInfoUtil.getVersionInfo(pkg.version)))

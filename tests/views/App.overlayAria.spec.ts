@@ -23,6 +23,7 @@ vi.mock("@common", () => ({
   FastTravel: stub("FastTravel"),
   translate: (value: string) => value,
   useSessionChangeAlert: () => ({ checkSession: () => {} }),
+  useAppUpdate: () => ({ startAppUpdateWatch: vi.fn() }),
 }));
 vi.mock("@/components/common/Menu.vue", () => ({ default: stub("Menu") }));
 vi.mock("@common/composables/useAuth", () => ({ useAuth: () => ({ isAuthenticated: ref(false) }) }));
