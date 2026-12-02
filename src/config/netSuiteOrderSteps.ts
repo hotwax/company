@@ -36,6 +36,7 @@ export interface NetSuiteOrderStep {
   listMeanings: Record<string, string>;
   isSharedByAllStores?: boolean;
   stepLists?: string[];
+  pendingLabel?: string;
   isResentByJob?: boolean;
   failureReason?: string;
 }
@@ -229,10 +230,11 @@ const ORDER_CHANGE_STEP: NetSuiteOrderStep = {
   sentManyMessage: "{count} order changes will be sent again in the next run.",
   listMeanings: {
     stuck: STUCK_MEANING,
-    pending: "Orders NetSuite has that are due a change, placed more than one day ago, but not sent yet. Oldest order first.",
+    pending: "Orders NetSuite has that are due a change but not sent yet, of any age. Oldest order first.",
   },
   isSharedByAllStores: true,
   stepLists: ["failed", "stuck", "pending"],
+  pendingLabel: "Waiting",
 };
 
 const ORDER_MOVED_STEP: NetSuiteOrderStep = {

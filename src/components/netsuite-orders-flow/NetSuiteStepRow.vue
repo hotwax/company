@@ -31,7 +31,7 @@
       </ion-item>
     </ion-col>
     <ion-col v-for="column in countColumns" v-else :key="column.field" size="6" size-md="2">
-      <ion-label class="ion-hide-md-up ion-padding-start">{{ translate(column.label) }}</ion-label>
+      <ion-label :class="{ 'ion-hide-md-up': !column.isOwnLabel }" class="ion-padding-start">{{ translate(column.label) }}</ion-label>
       <ion-item lines="none">
         <ion-skeleton-text v-if="isLoading" animated />
         <ion-label v-else-if="column.count == null">-</ion-label>
@@ -91,7 +91,8 @@ const openBatchesLine = computed(() => {
 const countColumns = computed(() => [
   { field: "failedCount", label: "Failed", color: "danger", orderList: "failed" },
   { field: "stuckCount", label: "Stuck", color: "warning", orderList: "stuck" },
-  { field: "pendingOverOneDayCount", label: ">1 day", color: "warning", orderList: "pending" },
+  { field: "pendingOverOneDayCount", label: NETSUITE_ORDER_STEPS[props.step].pendingLabel ?? ">1 day", color: "warning", orderList: "pending",
+    isOwnLabel: !!NETSUITE_ORDER_STEPS[props.step].pendingLabel },
   { field: "notPickedCount", label: "Not picked", color: "warning", orderList: "not-picked" },
 ].map((column) => ({
   ...column,

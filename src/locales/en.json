@@ -4761,7 +4761,7 @@
   "Orders flow": "Orders flow",
   "Orders flow paused.": "Orders flow paused.",
   "Orders flow switched on.": "Orders flow switched on.",
-  "Orders NetSuite has that are due a change, placed more than one day ago, but not sent yet. Oldest order first.": "Orders NetSuite has that are due a change, placed more than one day ago, but not sent yet. Oldest order first.",
+  "Orders NetSuite has that are due a change but not sent yet, of any age. Oldest order first.": "Orders NetSuite has that are due a change but not sent yet, of any age. Oldest order first.",
   "Orders placed after {date}": "Orders placed after {date}",
   "Orders · {productStoreName}": "Orders · {productStoreName}",
   "Owns 1 location": "Owns 1 location",

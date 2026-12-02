@@ -65,9 +65,11 @@ const limit = ref(NETSUITE_STEP_LIST_PAGE);
 
 const orderStep = computed(() => NETSUITE_ORDER_STEPS[props.step]);
 
-const listLabels: Record<string, string> = { failed: "Failed", stuck: "Stuck", pending: ">1 day", "not-picked": "Not picked" };
+const listLabels = computed<Record<string, string>>(() => ({
+  failed: "Failed", stuck: "Stuck", pending: orderStep.value.pendingLabel ?? ">1 day", "not-picked": "Not picked",
+}));
 
-const listTabs = computed(() => (orderStep.value.stepLists ?? NETSUITE_STEP_LISTS).map((list) => ({ list, label: listLabels[list] })));
+const listTabs = computed(() => (orderStep.value.stepLists ?? NETSUITE_STEP_LISTS).map((list) => ({ list, label: listLabels.value[list] })));
 
 const hasList = computed(() => listTabs.value.some((listTab) => listTab.list === props.list));
 
