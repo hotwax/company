@@ -17,12 +17,6 @@
     </ion-header>
 
     <ion-content>
-      <ion-item lines="none" data-testid="netsuite-review-last-save">
-        <ion-label class="section-note">
-          {{ lastSave ? translate("Last saved by {username}, {date}", { username: lastSave.username, date: commonUtil.getDateAndTime(lastSave.savedDate) }) : translate("Not saved yet.") }}
-        </ion-label>
-      </ion-item>
-
       <ion-card v-if="refusedRows.length" data-testid="netsuite-review-refused">
         <ion-card-header>
           <ion-card-title>{{ translate("Not saved") }}</ion-card-title>
@@ -465,7 +459,7 @@ const {
   subsidiarySections, locationSections, departmentSections, actionCounts, companyName, subsidiaryName,
 } = useNetSuiteSetupReview();
 
-const { lastSave, isSaving, loadLastSave, save } = useNetSuiteSetupReviewSave();
+const { isSaving, save } = useNetSuiteSetupReviewSave();
 
 const route = useRoute();
 const tab = ref("subsidiaries");
@@ -774,7 +768,6 @@ onIonViewWillEnter(() => {
   openDepartmentSections.value = focusedId.value ? ["unused", "matching"] : [];
   openSubsidiarySections.value = focusedId.value ? ["byHand", "unused", "matching"] : [];
   void activateSyncDomains(REVIEW_DOMAINS, SYNC_OWNER);
-  loadLastSave().catch((error) => logger.error("Could not read the last save of the NetSuite setup review", error));
 });
 onIonViewDidLeave(() => { void deactivateSyncDomains(SYNC_OWNER); });
 </script>

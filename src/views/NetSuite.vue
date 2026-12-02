@@ -26,7 +26,6 @@
       <ion-item v-if="setupState === 'MATCHES'" lines="none" data-testid="netsuite-setup-done">
         <ion-label class="ion-text-wrap">
           {{ translate("Company setup matches NetSuite.") }}
-          <p v-if="lastSave">{{ translate("Last saved by {username}, {date}", { username: lastSave.username, date: commonUtil.getDateAndTime(lastSave.savedDate) }) }}</p>
         </ion-label>
         <ion-button slot="end" fill="clear" data-testid="netsuite-setup-review-again" @click="router.push(reviewRoute('subsidiaries'))">{{ translate("Review again") }}</ion-button>
       </ion-item>
@@ -279,7 +278,7 @@ import { activateSyncDomains, createSyncDomainOwner, deactivateSyncDomains } fro
 import { useNetSuiteConnection, useNetSuiteSubsidiaries } from "@/composables/useNetSuiteSubsidiaries";
 import { useNetSuiteOrdersSummary } from "@/composables/useNetSuiteOrdersFlow";
 import { useNetSuiteShipmentsSummary } from "@/composables/useNetSuiteShipmentsFlow";
-import { reviewRoute, SETUP_STATUS_DOMAINS, useNetSuiteSetupReviewSave, useNetSuiteSetupStatus } from "@/composables/useNetSuiteSetupReview";
+import { reviewRoute, SETUP_STATUS_DOMAINS, useNetSuiteSetupStatus } from "@/composables/useNetSuiteSetupReview";
 import { NETSUITE_ORDERS_SETUP_DOMAIN, NETSUITE_SENDING_COUNTS_DOMAIN, NETSUITE_SHIPMENT_STEP_COUNTS_DOMAIN, NETSUITE_STEP_COUNTS_DOMAIN, NETSUITE_SUBSIDIARIES_DOMAIN } from "@/config/appSyncConfig";
 import { computed, ref, watch } from "vue";
 
@@ -301,7 +300,6 @@ const { isLoading: isOrdersSummaryLoading, summary: ordersSummary, needsAttentio
 const { isLoading: isShipmentsSummaryLoading, summary: shipmentsSummary, needsAttention: shipmentsNeedAttention } =
   useNetSuiteShipmentsSummary(() => netSuiteProductStore.value?.productStoreId);
 const { state: setupState, companiesNotSetUp, actionCounts, tabToFix, flowWarning } = useNetSuiteSetupStatus();
-const { lastSave, loadLastSave } = useNetSuiteSetupReviewSave();
 
 const setupCard = computed(() => {
   if (setupState.value === "NO_LOGIN") {
@@ -356,7 +354,6 @@ function netSuiteSyncDomains() {
 watch(() => netSuiteProductStore.value?.productStoreId, () => { void activateSyncDomains(netSuiteSyncDomains(), SYNC_OWNER); });
 onIonViewWillEnter(() => {
   void activateSyncDomains(netSuiteSyncDomains(), SYNC_OWNER);
-  loadLastSave().catch((error) => logger.error("Could not read the last save of the NetSuite setup review", error));
 });
 onIonViewDidLeave(() => { void deactivateSyncDomains(SYNC_OWNER); });
 

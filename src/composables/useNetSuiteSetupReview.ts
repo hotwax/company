@@ -160,15 +160,7 @@ export interface NetSuiteSetupReviewChoices {
 const SAVED_REVIEW_DOMAINS = [NETSUITE_REVIEW_SUBSIDIARIES_DOMAIN, NETSUITE_REVIEW_LOCATIONS_DOMAIN, NETSUITE_REVIEW_DEPARTMENTS_DOMAIN];
 
 export function useNetSuiteSetupReviewSave() {
-  const lastSave = ref<{ username: string; savedDate: number } | undefined>();
   const isSaving = ref(false);
-
-  const loadLastSave = async () => {
-    const lastSaveRead = (await api({ url: "netsuite/setupReview/lastSave", method: "get" }) as any).data;
-    lastSave.value = lastSaveRead?.savedDate
-      ? { username: lastSaveRead.savedByUsername ?? lastSaveRead.savedByUserId, savedDate: Number(lastSaveRead.savedDate) }
-      : undefined;
-  };
 
   const save = async (choices: NetSuiteSetupReviewChoices) => {
     isSaving.value = true;
@@ -176,12 +168,12 @@ export function useNetSuiteSetupReviewSave() {
       const saveResult = (await api({ url: "netsuite/setupReview", method: "post", data: choices }) as any).data;
       return { savedRows: saveResult.savedRows ?? [], refusedRows: saveResult.refusedRows ?? [] };
     } finally {
-      const refreshes = await Promise.allSettled([...SAVED_REVIEW_DOMAINS.map((domain) => resyncDomain(domain)), loadLastSave()]);
+      const refreshes = await Promise.allSettled(SAVED_REVIEW_DOMAINS.map((domain) => resyncDomain(domain)));
       refreshes.filter((refresh) => refresh.status === "rejected")
         .forEach((refresh) => logger.error("Could not refresh the NetSuite setup review after saving", (refresh as PromiseRejectedResult).reason));
       isSaving.value = false;
     }
   };
 
-  return { lastSave, isSaving, loadLastSave, save };
+  return { isSaving, save };
 }
