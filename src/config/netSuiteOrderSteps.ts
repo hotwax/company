@@ -373,6 +373,11 @@ export const NETSUITE_ORDERS_SWITCH_ON_ORDER = ["customer", "sales-order", "paym
 
 export const NETSUITE_STEP_LISTS = ["failed", "stuck", "pending", "not-picked"];
 
+export const NETSUITE_UNCOUNTED_STEP_LISTS = ["pending", "not-picked"];
+
+export const netSuiteStepListLabel = (orderStep: NetSuiteOrderStep, list: string) =>
+  ({ failed: "Failed", stuck: "Stuck", pending: orderStep.pendingLabel ?? ">1 day", "not-picked": "Not picked" } as Record<string, string>)[list] ?? list;
+
 export const NETSUITE_STEP_LIST_PATHS: Record<string, string> = {
   stuck: "stuck",
   pending: "pending",

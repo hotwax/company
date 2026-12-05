@@ -34,7 +34,17 @@
       <ion-label :class="{ 'ion-hide-md-up': !column.isOwnLabel }" class="ion-padding-start">{{ translate(column.label) }}</ion-label>
       <ion-item lines="none">
         <ion-skeleton-text v-if="isLoading" animated />
-        <ion-label v-else-if="column.count == null">-</ion-label>
+        <ion-label v-else-if="!column.isKept || (column.countField && column.count == null)">-</ion-label>
+        <ion-button
+          v-else-if="!column.countField"
+          size="small"
+          fill="clear"
+          :color="column.color"
+          :router-link="column.listPath"
+          :data-testid="`netsuite-orders-step-${step}-${column.orderList}-link`"
+        >
+          {{ translate("View") }}
+        </ion-button>
         <ion-button
           v-else-if="column.count > 0"
           size="small"
@@ -55,7 +65,7 @@ import { computed } from "vue";
 import { IonBadge, IonButton, IonCol, IonItem, IonLabel, IonRow, IonSkeletonText, IonText } from "@ionic/vue";
 import { translate } from "@common";
 import { useNetSuiteCustomerPolicy, useNetSuiteStepCounts } from "@/composables/useNetSuiteOrdersFlow";
-import { NETSUITE_ORDER_STEPS, NETSUITE_STEP_OPEN_BATCHES } from "@/config/netSuiteOrderSteps";
+import { NETSUITE_ORDER_STEPS, NETSUITE_STEP_LISTS, NETSUITE_STEP_OPEN_BATCHES, netSuiteStepListLabel } from "@/config/netSuiteOrderSteps";
 import { useCachedServiceJob } from "@/composables/useServiceJobs";
 import NetSuiteJobSummary from "@/components/netsuite-orders-flow/NetSuiteJobSummary.vue";
 
@@ -88,15 +98,20 @@ const openBatchesLine = computed(() => {
 });
 
 
+const orderStep = computed(() => NETSUITE_ORDER_STEPS[props.step]);
+const keptLists = computed(() => orderStep.value.stepLists ?? NETSUITE_STEP_LISTS);
+
 const countColumns = computed(() => [
-  { field: "failedCount", label: "Failed", color: "danger", orderList: "failed" },
-  { field: "stuckCount", label: "Stuck", color: "warning", orderList: "stuck" },
-  { field: "pendingOverOneDayCount", label: NETSUITE_ORDER_STEPS[props.step].pendingLabel ?? ">1 day", color: "warning", orderList: "pending",
-    isOwnLabel: !!NETSUITE_ORDER_STEPS[props.step].pendingLabel },
-  { field: "notPickedCount", label: "Not picked", color: "warning", orderList: "not-picked" },
+  { orderList: "failed", color: "danger", countField: "failedCount" },
+  { orderList: "stuck", color: "warning", countField: "stuckCount" },
+  { orderList: "pending", color: "warning" },
+  { orderList: "not-picked", color: "warning" },
 ].map((column) => ({
   ...column,
-  count: counts.value?.[column.field] as number | undefined,
+  label: netSuiteStepListLabel(orderStep.value, column.orderList),
+  isOwnLabel: column.orderList === "pending" && !!orderStep.value.pendingLabel,
+  isKept: keptLists.value.includes(column.orderList),
+  count: column.countField ? counts.value?.[column.countField] as number | undefined : undefined,
   listPath: `/netsuite/stores/${props.productStoreId}/orders/${props.step}/${column.orderList}`,
 })));
 </script>

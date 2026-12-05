@@ -165,6 +165,7 @@ export const NETSUITE_STEP_COUNTS_DOMAIN = "netSuiteStepCounts";
 export const NETSUITE_STEP_FAILURES_DOMAIN = "netSuiteStepFailures";
 export const NETSUITE_STEP_LIST_DOMAIN = "netSuiteStepList";
 export const NETSUITE_STEP_LIST_PAGE = 50;
+export const NETSUITE_UNCOUNTED_LIST_REFRESH_MS = 15 * 60_000;
 export const NETSUITE_SENDING_COUNTS_DOMAIN = "netSuiteSendingCounts";
 export const NETSUITE_SHIPMENT_STEP_COUNTS_DOMAIN = "netSuiteShipmentStepCounts";
 export const NETSUITE_SHIPMENT_STEP_LIST_DOMAIN = "netSuiteShipmentStepList";

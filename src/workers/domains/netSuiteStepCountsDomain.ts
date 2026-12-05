@@ -36,8 +36,6 @@ export const netSuiteStepCountsDomain = defineSyncDomain({
         lastRunTime: counts.lastRunTime,
         failedCount: counts.failedCount,
         stuckCount: counts.stuckCount,
-        pendingOverOneDayCount: counts.pendingOverOneDayCount,
-        notPickedCount: counts.notPickedCount,
         openBatches: openBatchCounts.filter((openBatch) => openBatch.systemMessageTypeId === NETSUITE_STEP_OPEN_BATCHES[step].systemMessageTypeId),
       };
     }));

@@ -605,8 +605,6 @@ export const companySchema = defineSchema({
       lastRunTime: "date",
       failedCount: "count",
       stuckCount: "count",
-      pendingOverOneDayCount: "count",
-      notPickedCount: "count",
       openBatches: [{ systemMessageRemoteId: "text", productStoreId: "text", openCount: "count" }],
     },
   }),

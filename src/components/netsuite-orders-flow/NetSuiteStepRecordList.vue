@@ -3,7 +3,7 @@
     <ion-card-header>
       <ion-card-title>
         <ion-skeleton-text v-if="isLoading" animated class="count-skeleton" />
-        <template v-else-if="recordCount == null">{{ translate("No go-live date") }}</template>
+        <template v-else-if="isUncounted">{{ translate(netSuiteStepListLabel(orderStep, list)) }}</template>
         <template v-else>{{ recordCount === 1 ? translate(orderStep.listTitleOne) : translate(orderStep.listTitle, { count: recordCount }) }}</template>
       </ion-card-title>
       <ion-card-subtitle>{{ translate(orderStep.listMeanings[list] ?? "") }}</ion-card-subtitle>
@@ -25,7 +25,7 @@
         </ion-label>
       </ion-item>
     </ion-list>
-    <ion-button v-if="!isLoading && recordCount != null && records.length < recordCount" fill="clear" expand="block" @click="emit('loadMore')">
+    <ion-button v-if="!isLoading && hasMore" fill="clear" expand="block" @click="emit('loadMore')">
       {{ translate("Load more") }}
     </ion-button>
   </ion-card>
@@ -36,14 +36,19 @@ import { computed } from "vue";
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardSubtitle, IonCardTitle, IonItem, IonLabel, IonList, IonSkeletonText } from "@ionic/vue";
 import { commonUtil, translate } from "@common";
 import { useNetSuiteStepList } from "@/composables/useNetSuiteStepLists";
-import { NETSUITE_ORDER_STEPS } from "@/config/netSuiteOrderSteps";
+import { NETSUITE_ORDER_STEPS, NETSUITE_UNCOUNTED_STEP_LISTS, netSuiteStepListLabel } from "@/config/netSuiteOrderSteps";
 
-const props = defineProps<{ productStoreId: string; step: string; list: string }>();
+const props = defineProps<{ productStoreId: string; step: string; list: string; limit: number }>();
 const emit = defineEmits<{ loadMore: [] }>();
 
 const orderStep = computed(() => NETSUITE_ORDER_STEPS[props.step]);
+const isUncounted = computed(() => NETSUITE_UNCOUNTED_STEP_LISTS.includes(props.list));
 
 const { loadError, isLoading, recordCount, records } = useNetSuiteStepList(() => props.productStoreId, () => props.step, () => props.list);
+
+const hasMore = computed(() => (isUncounted.value
+  ? records.value.length >= props.limit
+  : recordCount.value != null && records.value.length < recordCount.value));
 </script>
 
 <style scoped>

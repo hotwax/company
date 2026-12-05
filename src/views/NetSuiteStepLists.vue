@@ -21,7 +21,7 @@
     <ion-content>
       <ion-card v-if="!hasList" data-testid="netsuite-step-list-not-kept">
         <ion-card-content>
-          {{ translate("{step} has no {list} list.", { step: translate(orderStep.label), list: translate(listLabels[list] ?? list) }) }}
+          {{ translate("{step} has no {list} list.", { step: translate(orderStep.label), list: translate(netSuiteStepListLabel(orderStep, list)) }) }}
         </ion-card-content>
       </ion-card>
       <NetSuiteStepFailedList
@@ -33,7 +33,7 @@
         @select-error="selectError"
         @load-more="loadMore"
       />
-      <NetSuiteStepRecordList v-else :key="`${step}-${list}`" :product-store-id="productStoreId" :step="step" :list="list" @load-more="loadMore" />
+      <NetSuiteStepRecordList v-else :key="`${step}-${list}`" :product-store-id="productStoreId" :step="step" :list="list" :limit="limit" @load-more="loadMore" />
     </ion-content>
   </ion-page>
 </template>
@@ -48,8 +48,8 @@ import {
 import { translate } from "@common";
 import { useSeedData } from "@common/db";
 import { activateSyncDomains, createSyncDomainOwner, deactivateSyncDomains } from "@/db/appDbSync";
-import { NETSUITE_STEP_FAILURES_DOMAIN, NETSUITE_STEP_LIST_DOMAIN, NETSUITE_STEP_LIST_PAGE } from "@/config/appSyncConfig";
-import { NETSUITE_ORDER_STEPS, NETSUITE_STEP_LISTS } from "@/config/netSuiteOrderSteps";
+import { NETSUITE_STEP_FAILURES_DOMAIN, NETSUITE_STEP_LIST_DOMAIN, NETSUITE_STEP_LIST_PAGE, NETSUITE_UNCOUNTED_LIST_REFRESH_MS } from "@/config/appSyncConfig";
+import { NETSUITE_ORDER_STEPS, NETSUITE_STEP_LISTS, NETSUITE_UNCOUNTED_STEP_LISTS, netSuiteStepListLabel } from "@/config/netSuiteOrderSteps";
 import NetSuiteStepFailedList from "@/components/netsuite-orders-flow/NetSuiteStepFailedList.vue";
 import NetSuiteStepRecordList from "@/components/netsuite-orders-flow/NetSuiteStepRecordList.vue";
 
@@ -65,11 +65,7 @@ const limit = ref(NETSUITE_STEP_LIST_PAGE);
 
 const orderStep = computed(() => NETSUITE_ORDER_STEPS[props.step]);
 
-const listLabels = computed<Record<string, string>>(() => ({
-  failed: "Failed", stuck: "Stuck", pending: orderStep.value.pendingLabel ?? ">1 day", "not-picked": "Not picked",
-}));
-
-const listTabs = computed(() => (orderStep.value.stepLists ?? NETSUITE_STEP_LISTS).map((list) => ({ list, label: listLabels.value[list] })));
+const listTabs = computed(() => (orderStep.value.stepLists ?? NETSUITE_STEP_LISTS).map((list) => ({ list, label: netSuiteStepListLabel(orderStep.value, list) })));
 
 const hasList = computed(() => listTabs.value.some((listTab) => listTab.list === props.list));
 
@@ -81,6 +77,7 @@ const shownListDomain = () => props.list === "failed"
   : {
     name: NETSUITE_STEP_LIST_DOMAIN,
     args: { productStoreId: props.productStoreId, step: props.step, list: props.list, limit: limit.value },
+    ...(NETSUITE_UNCOUNTED_STEP_LISTS.includes(props.list) ? { intervalMs: NETSUITE_UNCOUNTED_LIST_REFRESH_MS } : {}),
   };
 
 const activate = () => activateSyncDomains(hasList.value ? [shownListDomain()] : [], SYNC_OWNER);
