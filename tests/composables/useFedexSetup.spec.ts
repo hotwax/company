@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   api: vi.fn(),
   calls: [] as string[],
+  billing: [] as string[],
+  urls: [] as string[],
   tenant: { internalId: "T1", sendUrl: "https://u" } as any,
 }));
 
@@ -30,9 +32,11 @@ vi.mock("@/composables/useProductStores", () => ({
 }));
 vi.mock("@/composables/useUnigate", () => ({
   fetchUnigateRemoteConfig: vi.fn(async () => h.tenant),
-  createShippingGatewayAuth: vi.fn(async (d: any) => { h.calls.push(`auth:${d.shippingGatewayAuthId}:${d.username}:${d.publicKey}`); return "SERVER_ID"; }),
-  updateShippingGatewayAuth: vi.fn(async (id: string, d: any) => { h.calls.push(`update:${id}:${d.username}:${d.publicKey}:${d.shippingGatewayConfigId}`); }),
+  createShippingGatewayAuth: vi.fn(async (d: any) => { h.urls.push(d.baseUrl); h.calls.push(`auth:${d.shippingGatewayAuthId}:${d.username}:${d.publicKey}`); return "SERVER_ID"; }),
+  updateShippingGatewayAuth: vi.fn(async (id: string, d: any) => { h.urls.push(d.baseUrl); h.calls.push(`update:${id}:${d.username}:${d.publicKey}:${d.shippingGatewayConfigId}`); }),
   saveShippingCarrierConfig: vi.fn(async (d: any) => { h.calls.push(`config:${d.carrierConfigId ?? "new"}:${d.facilityId ?? "-"}:${d.gatewayAuthId}:${d.carrierAccountId}`); }),
+  saveShippingCarrierBillingConfig: vi.fn(async (d: any) => { h.billing.push(`${d.carrierBillingConfigId ?? "new"}:${d.facilityId ?? "-"}:${d.salesChannelEnumId}:${d.billingAccountNumber}`); }),
+  deleteShippingCarrierBillingConfig: vi.fn(async (id: string) => { h.billing.push(`delete:${id}`); }),
   deleteShippingCarrierConfig: vi.fn(async (id: string) => { h.calls.push(`delete:${id}`); }),
   useUnigate: () => ({
     isConfigured: { value: true }, shippingGatewayAuths: { value: [] }, shippingCarrierConfigs: { value: [] },
@@ -40,7 +44,7 @@ vi.mock("@/composables/useUnigate", () => ({
   }),
 }));
 
-const form = { productStoreId: "STORE", accountNumber: " 123 ", apiKey: "k", secretKey: "s", facilityAccounts: [] as any[] };
+const form = { productStoreId: "STORE", accountNumber: " 123 ", apiKey: "k", secretKey: "s", sandbox: false, facilityAccounts: [] as any[] };
 const none = { configs: [] as any[], carrierExists: true };
 
 describe("resolveFedexAuth", () => {
@@ -69,12 +73,39 @@ describe("resolveFedexAuth", () => {
 });
 
 describe("useFedexSetup", () => {
-  beforeEach(() => { h.api.mockReset(); h.calls.length = 0; h.tenant = { internalId: "T1", sendUrl: "https://u" }; });
+  beforeEach(() => { h.api.mockReset(); h.calls.length = 0; h.billing.length = 0; h.urls.length = 0; h.tenant = { internalId: "T1", sendUrl: "https://u" }; });
 
   it("creates the carrier, the auth (key as username, secret as public key) and the store link in order", async () => {
     const { saveFedexSetup } = await import("@/composables/useFedexSetup");
     await saveFedexSetup(form, { configs: [], carrierExists: false });
     expect(h.calls).toEqual(["carrier", "auth:FEDEX:k:s", "config:new:-:SERVER_ID:123"]);
+  });
+
+  it("uses the sandbox host for sandbox credentials and the live host otherwise", async () => {
+    const { saveFedexSetup } = await import("@/composables/useFedexSetup");
+    await saveFedexSetup(form, { configs: [], carrierExists: true });
+    await saveFedexSetup({ ...form, sandbox: true }, { configs: [], carrierExists: true });
+    expect(h.urls).toEqual(["https://apis.fedex.com", "https://apis-sandbox.fedex.com"]);
+  });
+
+  it("switches the host without touching the saved key when only the environment changes", async () => {
+    const { saveFedexSetup } = await import("@/composables/useFedexSetup");
+    await saveFedexSetup({ ...form, apiKey: "", secretKey: "", sandbox: true }, { authId: "A", authBaseUrl: "https://apis.fedex.com", configs: [], carrierExists: true });
+    expect(h.calls[0]).toBe("update:A:undefined:undefined:FEDEX");
+    h.calls.length = 0;
+    await saveFedexSetup({ ...form, apiKey: "", secretKey: "", sandbox: true }, { authId: "A", authBaseUrl: "https://apis-sandbox.fedex.com/", configs: [], carrierExists: true });
+    expect(h.calls.some((c) => c.startsWith("update:"))).toBe(false);
+  });
+
+  it("maps the account number to a billing config for the web and POS channels", async () => {
+    const { saveFedexSetup } = await import("@/composables/useFedexSetup");
+    const billingConfigs = [
+      { carrierBillingConfigId: "B1", carrierPartyId: "FEDEX", productStoreId: "STORE", salesChannelEnumId: "WEB_SALES_CHANNEL" },
+      { carrierBillingConfigId: "B9", carrierPartyId: "FEDEX", productStoreId: "STORE", facilityId: "GONE", salesChannelEnumId: "WEB_SALES_CHANNEL" },
+      { carrierBillingConfigId: "B8", carrierPartyId: "FEDEX", productStoreId: "STORE", salesChannelEnumId: "SHOPIFY_CHANNEL" },
+    ] as any[];
+    await saveFedexSetup(form, { configs: [], billingConfigs, carrierExists: true });
+    expect(h.billing).toEqual(["B1:-:WEB_SALES_CHANNEL:123", "new:-:POS_SALES_CHANNEL:123", "delete:B9"]);
   });
 
   it("updates existing records in place and keeps the saved credentials when the fields are blank", async () => {

@@ -7,11 +7,14 @@ import { onSessionCleared } from "./sessionScope";
 import { useProductStoreShippingMethodsLive } from "./useProductStores";
 import {
   createShippingGatewayAuth,
+  deleteShippingCarrierBillingConfig,
   deleteShippingCarrierConfig,
   fetchUnigateRemoteConfig,
+  saveShippingCarrierBillingConfig,
   saveShippingCarrierConfig,
   updateShippingGatewayAuth,
   useUnigate,
+  type ShippingCarrierBillingConfig,
   type ShippingCarrierConfig,
   type ShippingGatewayAuth,
 } from "./useUnigate";
@@ -20,7 +23,15 @@ import { FEDEX_SETUP_SETUP_STEP_IDS, type FedexSetupStepId, type FedexSetupStepS
 
 export const FEDEX_CARRIER_PARTY_ID = "FEDEX";
 export const FEDEX_GATEWAY_CONFIG_ID = "FEDEX";
+/** Sales channels whose shipments are billed to the FedEx account. */
+export const FEDEX_BILLING_CHANNELS = ["WEB_SALES_CHANNEL", "POS_SALES_CHANNEL"];
 export const FEDEX_BASE_URL = "https://apis.fedex.com";
+export const FEDEX_SANDBOX_BASE_URL = "https://apis-sandbox.fedex.com";
+
+/** Credentials from FedEx's test environment only work against the sandbox host. */
+export const fedexBaseUrl = (sandbox: boolean) => sandbox ? FEDEX_SANDBOX_BASE_URL : FEDEX_BASE_URL;
+export const isFedexSandboxUrl = (baseUrl?: string | null) =>
+  Boolean(baseUrl) && String(baseUrl).replace(/\/+$/, "") === FEDEX_SANDBOX_BASE_URL;
 // FedEx has no API for creating an account, so registration happens on their site.
 export const FEDEX_REGISTRATION_URL = "https://developer.fedex.com/api/en-us/home.html";
 
@@ -36,6 +47,8 @@ export interface FedexSetupForm {
   /** Left blank to keep the saved credentials. */
   apiKey: string;
   secretKey: string;
+  /** FedEx sandbox (test) credentials use the sandbox host; production ones use the live host. */
+  sandbox: boolean;
   facilityAccounts: FedexFacilityAccount[];
 }
 
@@ -110,11 +123,12 @@ export function resolveFedexAuth(
 
 /**
  * Creates or updates the carrier, the Unigate auth (API key as `username`, secret as `publicKey`)
- * and the store's carrier config plus one per facility account. Removed facility accounts are deleted.
+ * and the store's carrier config plus one per facility account, each with a billing config per
+ * sales channel (web and POS) carrying the same account number. Removed facility accounts are deleted.
  */
 export async function saveFedexSetup(
   form: FedexSetupForm,
-  current: { authId?: string; configs: ShippingCarrierConfig[]; carrierExists: boolean },
+  current: { authId?: string; authBaseUrl?: string; configs: ShippingCarrierConfig[]; billingConfigs?: ShippingCarrierBillingConfig[]; carrierExists: boolean },
 ): Promise<string> {
   const apiKey = form.apiKey.trim();
   const secretKey = form.secretKey.trim();
@@ -147,10 +161,11 @@ export async function saveFedexSetup(
     await createCarrier({ partyId: FEDEX_CARRIER_PARTY_ID, groupName: "FedEx" });
   }
 
+  const baseUrl = fedexBaseUrl(form.sandbox);
   const authFields = {
     shippingGatewayConfigId: FEDEX_GATEWAY_CONFIG_ID,
     description: "FedEx",
-    baseUrl: FEDEX_BASE_URL,
+    baseUrl,
     authHeaderName: "Authorization",
     username: apiKey,
     publicKey: secretKey,
@@ -160,6 +175,9 @@ export async function saveFedexSetup(
     gatewayAuthId = await createShippingGatewayAuth({ ...authFields, shippingGatewayAuthId: FEDEX_AUTH_ID }) || FEDEX_AUTH_ID;
   } else if(apiKey) {
     await updateShippingGatewayAuth(current.authId, authFields);
+  } else if(isFedexSandboxUrl(current.authBaseUrl) !== form.sandbox) {
+    // Only the environment changed; the saved key and secret stay as they are.
+    await updateShippingGatewayAuth(current.authId, { shippingGatewayConfigId: FEDEX_GATEWAY_CONFIG_ID, baseUrl });
   }
 
   const saved = current.configs.filter((config) =>
@@ -185,6 +203,29 @@ export async function saveFedexSetup(
   for(const config of saved) {
     const kept = wanted.some((row) => row.facilityId === (config.facilityId || ""));
     if(!kept && config.carrierConfigId) {await deleteShippingCarrierConfig(config.carrierConfigId);}
+  }
+
+  const savedBilling = (current.billingConfigs ?? []).filter((config) =>
+    config.carrierPartyId === FEDEX_CARRIER_PARTY_ID && config.productStoreId === form.productStoreId);
+  for(const row of wanted) {
+    for(const salesChannelEnumId of FEDEX_BILLING_CHANNELS) {
+      const existing = savedBilling.find((config) =>
+        (config.facilityId || "") === row.facilityId && config.salesChannelEnumId === salesChannelEnumId);
+      await saveShippingCarrierBillingConfig({
+        ...(existing?.carrierBillingConfigId ? { carrierBillingConfigId: existing.carrierBillingConfigId } : {}),
+        carrierPartyId: FEDEX_CARRIER_PARTY_ID,
+        productStoreId: form.productStoreId,
+        facilityId: row.facilityId || undefined,
+        salesChannelEnumId,
+        billingAccountNumber: row.accountNumber,
+      });
+    }
+  }
+  for(const config of savedBilling) {
+    // Rows for other channels were added elsewhere and are left alone.
+    if(!FEDEX_BILLING_CHANNELS.includes(config.salesChannelEnumId || "")) {continue;}
+    const kept = wanted.some((row) => row.facilityId === (config.facilityId || ""));
+    if(!kept && config.carrierBillingConfigId) {await deleteShippingCarrierBillingConfig(config.carrierBillingConfigId);}
   }
 
   return gatewayAuthId;
@@ -505,7 +546,7 @@ onSessionCleared(() => {
 
 export function useFedexSetup() {
   const { carriers, hydrated } = useCarriers();
-  const { isConfigured, shippingGatewayAuths, shippingCarrierConfigs } = useUnigate();
+  const { isConfigured, shippingGatewayAuths, shippingCarrierConfigs, shippingCarrierBillingConfigs } = useUnigate();
   const { fetchShippingMethodsFor } = useProductStoreShippingMethodsLive();
 
   const carrier = computed(() => carriers.value.find((row: any) => row.partyId === FEDEX_CARRIER_PARTY_ID));
@@ -562,7 +603,9 @@ export function useFedexSetup() {
       }
       return saveFedexSetup(form, {
         authId: auth?.shippingGatewayAuthId,
+        authBaseUrl: auth?.baseUrl,
         configs: shippingCarrierConfigs.value,
+        billingConfigs: shippingCarrierBillingConfigs.value,
         carrierExists: Boolean(carrier.value),
       });
     },

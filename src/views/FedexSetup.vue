@@ -91,6 +91,13 @@
                 </ion-input>
 
                 <ion-item lines="none">
+                  <ion-toggle v-model="form.sandbox" label-placement="start" justify="space-between" data-testid="fedex-sandbox">
+                    {{ translate("These are FedEx sandbox (test) credentials") }}
+                  </ion-toggle>
+                </ion-item>
+                <ion-note>{{ form.sandbox ? translate("Labels are requested from the FedEx sandbox. They are for testing only.") : translate("Labels are requested from the live FedEx API.") }}</ion-note>
+
+                <ion-item lines="none">
                   <ion-toggle v-model="perFacility" label-placement="start" justify="space-between" data-testid="per-facility">
                     {{ translate("Use a different FedEx account for some facilities") }}
                   </ion-toggle>
@@ -190,7 +197,7 @@ import {
   FEDEX_SETUP_REQUIRED_STEP_IDS, FEDEX_SETUP_STATUS, FEDEX_SETUP_STEPS,
   type FedexSetupStepId,
 } from "@/config/fedexSetup";
-import { FEDEX_REGISTRATION_URL, fedexFormFromConfigs, useFedexSetup } from "@/composables/useFedexSetup";
+import { FEDEX_REGISTRATION_URL, fedexFormFromConfigs, isFedexSandboxUrl, useFedexSetup } from "@/composables/useFedexSetup";
 import { useFacilities } from "@/composables/useFacilities";
 import { useProductStores } from "@/composables/useProductStores";
 import { useUnigate } from "@/composables/useUnigate";
@@ -224,6 +231,7 @@ const form = reactive({
   accountNumber: "",
   apiKey: "",
   secretKey: "",
+  sandbox: false,
   facilityAccounts: [] as { facilityId: string; accountNumber: string }[],
 });
 const perFacility = ref(false);
@@ -254,6 +262,8 @@ function loadCredentials(keepTyped = false) {
   loadedCredentials.secretKey = currentAuth.value?.publicKey || "";
   form.apiKey = loadedCredentials.apiKey || (keepTyped ? form.apiKey : "");
   form.secretKey = loadedCredentials.secretKey || (keepTyped ? form.secretKey : "");
+  // A new store defaults to production; a saved auth shows the environment it was saved for.
+  form.sandbox = currentAuth.value ? isFedexSandboxUrl(currentAuth.value.baseUrl) : false;
 }
 
 /** Fills the account fields from what is saved for the selected store. */
