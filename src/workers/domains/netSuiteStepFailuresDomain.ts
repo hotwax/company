@@ -37,9 +37,12 @@ export const netSuiteStepFailuresDomain = defineSyncDomain({
       throw new Error(`${url} gave no failures list for product store ${productStoreId}`);
     }
 
-    const failures = sync
-      ? await fetchSyncRows(ctx, sync, { query: failedSyncSearch(sync, productStoreId, selectedErrorMessage), sortKey: "CLAIMED_DATE", reverse: true, limit })
-      : response.failures;
+    const failedSearch = sync && failedSyncSearch(sync, productStoreId, selectedErrorMessage, response);
+    const failures = !sync
+      ? response.failures
+      : failedSearch
+        ? await fetchSyncRows(ctx, sync, { query: failedSearch, sortKey: "CLAIMED_DATE", reverse: true, limit })
+        : [];
 
     return netSuiteStepFailuresEntity.upsertMany([{
       productStoreId,

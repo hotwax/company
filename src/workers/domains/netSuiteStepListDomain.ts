@@ -38,9 +38,12 @@ export const netSuiteStepListDomain = defineSyncDomain({
     }
 
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const rows = stuckSync
-      ? await fetchSyncRows(ctx, stuckSync, { query: stuckSyncSearch(stuckSync, productStoreId, oneDayAgo), sortKey: "BATCH_INIT_DATE", reverse: false, limit })
-      : serviceRows;
+    const stuckSearch = stuckSync && stuckSyncSearch(stuckSync, productStoreId, oneDayAgo, response);
+    const rows = !stuckSync
+      ? serviceRows
+      : stuckSearch
+        ? await fetchSyncRows(ctx, stuckSync, { query: stuckSearch, sortKey: "BATCH_INIT_DATE", reverse: false, limit })
+        : [];
 
     return netSuiteStepListEntity.upsertMany([{
       productStoreId,

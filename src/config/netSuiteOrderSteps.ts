@@ -19,6 +19,7 @@ export interface NetSuiteSyncGraphql {
   fields: string;
   dateFields: string[];
   stepSearch?: string;
+  serviceSearchField?: string;
   toRow?: (node: Record<string, any>) => Record<string, any>;
 }
 
@@ -246,6 +247,14 @@ const ORDER_CHANGE_STEP: NetSuiteOrderStep = {
   recordsKey: "orders",
   recordCountKey: "orderCount",
   releaseIdsKey: "orderIds",
+  syncGraphql: {
+    root: "netSuiteOrderChangeSyncs",
+    sortKeyType: "NetSuiteOrderChangeSyncSortKey",
+    doneField: "updatedDate",
+    fields: "orderId orderName orderDate claimedDate errorMessage systemMessageId batchInitDate",
+    dateFields: ["orderDate", "claimedDate", "batchInitDate"],
+    serviceSearchField: "nodeTypeEnumId",
+  },
   toRecord: (row) => ({
     recordId: row.orderId,
     recordName: row.orderName || row.orderId,

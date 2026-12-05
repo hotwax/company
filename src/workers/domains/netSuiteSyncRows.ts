@@ -8,14 +8,25 @@ export const searchValue = (value: string) => {
   return `"${value}"`;
 };
 
-const storeSearch = (sync: NetSuiteSyncGraphql, productStoreId: string) =>
-  [sync.stepSearch, `productStoreId:${searchValue(productStoreId)}`].filter(Boolean).join(" ");
+const scopeSearch = (sync: NetSuiteSyncGraphql, productStoreId: string, serviceAnswer: Record<string, any>) => {
+  const serviceValue = sync.serviceSearchField ? serviceAnswer?.[sync.serviceSearchField] : undefined;
+  if (sync.serviceSearchField && !serviceValue) return undefined;
+  return [
+    sync.stepSearch,
+    serviceValue ? `${sync.serviceSearchField}:${searchValue(serviceValue)}` : "",
+    `productStoreId:${searchValue(productStoreId)}`,
+  ].filter(Boolean).join(" ");
+};
 
-export const failedSyncSearch = (sync: NetSuiteSyncGraphql, productStoreId: string, errorMessage: string) =>
-  `-${sync.doneField}:* errorMessage:${errorMessage ? searchValue(errorMessage) : "*"} ${storeSearch(sync, productStoreId)}`;
+export const failedSyncSearch = (sync: NetSuiteSyncGraphql, productStoreId: string, errorMessage: string, serviceAnswer: Record<string, any>) => {
+  const scope = scopeSearch(sync, productStoreId, serviceAnswer);
+  return scope && `-${sync.doneField}:* errorMessage:${errorMessage ? searchValue(errorMessage) : "*"} ${scope}`;
+};
 
-export const stuckSyncSearch = (sync: NetSuiteSyncGraphql, productStoreId: string, sentBefore: Date) =>
-  `-${sync.doneField}:* -errorMessage:* batchInitDate:<${sentBefore.toISOString()} ${storeSearch(sync, productStoreId)}`;
+export const stuckSyncSearch = (sync: NetSuiteSyncGraphql, productStoreId: string, sentBefore: Date, serviceAnswer: Record<string, any>) => {
+  const scope = scopeSearch(sync, productStoreId, serviceAnswer);
+  return scope && `-${sync.doneField}:* -errorMessage:* batchInitDate:<${sentBefore.toISOString()} ${scope}`;
+};
 
 const toMillis = (row: Record<string, any>, dateFields: string[]) =>
   Object.fromEntries(Object.entries(row).map(([field, value]) =>
