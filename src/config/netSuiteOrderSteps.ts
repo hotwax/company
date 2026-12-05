@@ -18,6 +18,8 @@ export interface NetSuiteSyncGraphql {
   doneField: string;
   fields: string;
   dateFields: string[];
+  stepSearch?: string;
+  toRow?: (node: Record<string, any>) => Record<string, any>;
 }
 
 export interface NetSuiteOrderStep {
@@ -52,6 +54,20 @@ export interface NetSuiteOrderStep {
 
 const STUCK_MEANING = "Sent in a batch more than one day ago. NetSuite has not answered. Oldest batch first.";
 
+const PAYMENT_SYNC: NetSuiteSyncGraphql = {
+  root: "netSuitePaymentSyncs",
+  sortKeyType: "NetSuitePaymentSyncSortKey",
+  doneField: "netsuiteDepositId",
+  fields: "orderPaymentPreferenceId orderId paymentMethodTypeId maxAmount claimedDate errorMessage systemMessageId batchInitDate order { orderName } paymentMethodType { description }",
+  dateFields: ["claimedDate", "batchInitDate"],
+  stepSearch: "-paymentMethodTypeId:EXCHANGE_PAYMENT",
+  toRow: ({ order, paymentMethodType, ...payment }) => ({
+    ...payment,
+    orderName: order?.orderName,
+    paymentMethod: paymentMethodType?.description ?? payment.paymentMethodTypeId,
+  }),
+};
+
 const PAYMENT_STEP: NetSuiteOrderStep = {
   step: "payment",
   label: "Payment",
@@ -60,6 +76,7 @@ const PAYMENT_STEP: NetSuiteOrderStep = {
   recordsKey: "payments",
   recordCountKey: "paymentCount",
   releaseIdsKey: "orderPaymentPreferenceIds",
+  syncGraphql: PAYMENT_SYNC,
   toRecord: (row) => ({
     recordId: row.orderPaymentPreferenceId,
     recordName: row.orderName || row.orderId,
@@ -94,6 +111,7 @@ const EXCHANGE_PAYMENT_STEP: NetSuiteOrderStep = {
   step: "exchange-payment",
   label: "Exchange payment",
   stepParams: { exchangePayments: true },
+  syncGraphql: { ...PAYMENT_SYNC, stepSearch: "paymentMethodTypeId:EXCHANGE_PAYMENT" },
   listMeanings: {
     stuck: STUCK_MEANING,
     pending: "Exchange payments picked by the store's deposit rules, whose credit memo is in NetSuite, paid more than one day ago, but not sent yet. Oldest payment first.",

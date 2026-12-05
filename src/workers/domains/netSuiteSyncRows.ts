@@ -8,11 +8,14 @@ export const searchValue = (value: string) => {
   return `"${value}"`;
 };
 
+const storeSearch = (sync: NetSuiteSyncGraphql, productStoreId: string) =>
+  [sync.stepSearch, `productStoreId:${searchValue(productStoreId)}`].filter(Boolean).join(" ");
+
 export const failedSyncSearch = (sync: NetSuiteSyncGraphql, productStoreId: string, errorMessage: string) =>
-  `-${sync.doneField}:* errorMessage:${errorMessage ? searchValue(errorMessage) : "*"} productStoreId:${searchValue(productStoreId)}`;
+  `-${sync.doneField}:* errorMessage:${errorMessage ? searchValue(errorMessage) : "*"} ${storeSearch(sync, productStoreId)}`;
 
 export const stuckSyncSearch = (sync: NetSuiteSyncGraphql, productStoreId: string, sentBefore: Date) =>
-  `-${sync.doneField}:* -errorMessage:* batchInitDate:<${sentBefore.toISOString()} productStoreId:${searchValue(productStoreId)}`;
+  `-${sync.doneField}:* -errorMessage:* batchInitDate:<${sentBefore.toISOString()} ${storeSearch(sync, productStoreId)}`;
 
 const toMillis = (row: Record<string, any>, dateFields: string[]) =>
   Object.fromEntries(Object.entries(row).map(([field, value]) =>
@@ -41,7 +44,8 @@ export async function fetchSyncRows(
     if (response?.errors?.length || !Array.isArray(connection?.edges)) {
       throw new Error(`${sync.root} gave no rows: ${JSON.stringify(response?.errors ?? response)}`);
     }
-    rows.push(...connection.edges.map((edge: any) => toMillis(edge.node, sync.dateFields)));
+    const toRow = sync.toRow ?? ((node: Record<string, any>) => node);
+    rows.push(...connection.edges.map((edge: any) => toRow(toMillis(edge.node, sync.dateFields))));
     if (!connection.pageInfo?.hasNextPage) break;
     after = connection.pageInfo.endCursor;
   }
