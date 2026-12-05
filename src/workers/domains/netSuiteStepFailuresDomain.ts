@@ -28,12 +28,12 @@ export const netSuiteStepFailuresDomain = defineSyncDomain({
     const limit = args.limit ?? NETSUITE_STEP_LIST_PAGE;
     const sync = orderStep.syncGraphql;
 
-    const params: Record<string, unknown> = { ...orderStep.stepParams, productStoreId, pageSize: sync ? 1 : limit };
+    const params: Record<string, unknown> = { ...orderStep.stepParams, productStoreId, ...(sync ? {} : { pageSize: limit }) };
     if (selectedErrorMessage) params.errorMessage = selectedErrorMessage;
 
     const url = `${orderStep.urlBase}/failures`;
     const response = await workerGet(ctx, url, params);
-    if (!Array.isArray(response?.failures) || !Array.isArray(response?.errorGroups)) {
+    if ((!sync && !Array.isArray(response?.failures)) || !Array.isArray(response?.errorGroups)) {
       throw new Error(`${url} gave no failures list for product store ${productStoreId}`);
     }
 
