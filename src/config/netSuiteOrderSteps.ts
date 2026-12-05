@@ -54,18 +54,29 @@ export interface NetSuiteOrderStep {
 
 const STUCK_MEANING = "Sent in a batch more than one day ago. NetSuite has not answered. Oldest batch first.";
 
-const PAYMENT_SYNC: NetSuiteSyncGraphql = {
-  root: "netSuitePaymentSyncs",
-  sortKeyType: "NetSuitePaymentSyncSortKey",
-  doneField: "netsuiteDepositId",
+const PAYMENT_SYNC_ROWS = {
   fields: "orderPaymentPreferenceId orderId paymentMethodTypeId maxAmount claimedDate errorMessage systemMessageId batchInitDate order { orderName } paymentMethodType { description }",
   dateFields: ["claimedDate", "batchInitDate"],
-  stepSearch: "-paymentMethodTypeId:EXCHANGE_PAYMENT",
-  toRow: ({ order, paymentMethodType, ...payment }) => ({
+  toRow: ({ order, paymentMethodType, ...payment }: Record<string, any>) => ({
     ...payment,
     orderName: order?.orderName,
     paymentMethod: paymentMethodType?.description ?? payment.paymentMethodTypeId,
   }),
+};
+
+const PAYMENT_SYNC: NetSuiteSyncGraphql = {
+  ...PAYMENT_SYNC_ROWS,
+  root: "netSuitePaymentSyncs",
+  sortKeyType: "NetSuitePaymentSyncSortKey",
+  doneField: "netsuiteDepositId",
+  stepSearch: "-paymentMethodTypeId:EXCHANGE_PAYMENT",
+};
+
+const REFUND_SYNC: NetSuiteSyncGraphql = {
+  ...PAYMENT_SYNC_ROWS,
+  root: "netSuiteRefundSyncs",
+  sortKeyType: "NetSuiteRefundSyncSortKey",
+  doneField: "netsuiteRefundId",
 };
 
 const PAYMENT_STEP: NetSuiteOrderStep = {
@@ -123,6 +134,7 @@ const REFUND_STEP: NetSuiteOrderStep = {
   ...PAYMENT_STEP,
   step: "refund",
   label: "Refund",
+  syncGraphql: REFUND_SYNC,
   urlBase: "netsuite/refunds",
   recordsKey: "refunds",
   recordCountKey: "refundCount",
