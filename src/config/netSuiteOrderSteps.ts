@@ -325,6 +325,17 @@ export const NETSUITE_ORDER_STEPS: Record<string, NetSuiteOrderStep> = {
     recordsKey: "customers",
     recordCountKey: "customerCount",
     releaseIdsKey: "partyIds",
+    syncGraphql: {
+      root: "netSuiteCustomerSyncs",
+      sortKeyType: "NetSuiteCustomerSyncSortKey",
+      doneField: "netsuiteCustomerId",
+      fields: "partyId claimedDate errorMessage systemMessageId batchInitDate party { firstName lastName groupName }",
+      dateFields: ["claimedDate", "batchInitDate"],
+      toRow: ({ party, ...customer }) => ({
+        ...customer,
+        customerName: party?.groupName || [party?.firstName, party?.lastName].filter(Boolean).join(" "),
+      }),
+    },
     toRecord: (row) => ({
       recordId: row.partyId,
       recordName: row.customerName,
