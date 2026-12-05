@@ -3,6 +3,7 @@ import { NETSUITE_STEP_FAILURES_DOMAIN, NETSUITE_STEP_LIST_PAGE } from "@/config
 import { NETSUITE_ORDER_STEPS } from "@/config/netSuiteOrderSteps";
 import { defineSyncDomain } from "@common/db/sync/defineSyncDomain";
 import { workerGet } from "@common/core/workerRemoteApi";
+import { failedSyncSearch, fetchSyncRows } from "@/workers/domains/netSuiteSyncRows";
 
 const netSuiteStepFailuresEntity = companyDb.entity(companyDb.tables.netSuiteStepFailures);
 
@@ -24,8 +25,10 @@ export const netSuiteStepFailuresDomain = defineSyncDomain({
     const orderStep = NETSUITE_ORDER_STEPS[String(args.step ?? "")];
     if (!productStoreId || !orderStep) return 0;
     const selectedErrorMessage = args.selectedErrorMessage ?? "";
+    const limit = args.limit ?? NETSUITE_STEP_LIST_PAGE;
+    const sync = orderStep.syncGraphql;
 
-    const params: Record<string, unknown> = { ...orderStep.stepParams, productStoreId, pageSize: args.limit ?? NETSUITE_STEP_LIST_PAGE };
+    const params: Record<string, unknown> = { ...orderStep.stepParams, productStoreId, pageSize: sync ? 1 : limit };
     if (selectedErrorMessage) params.errorMessage = selectedErrorMessage;
 
     const url = `${orderStep.urlBase}/failures`;
@@ -34,12 +37,16 @@ export const netSuiteStepFailuresDomain = defineSyncDomain({
       throw new Error(`${url} gave no failures list for product store ${productStoreId}`);
     }
 
+    const failures = sync
+      ? await fetchSyncRows(ctx, sync, { query: failedSyncSearch(sync, productStoreId, selectedErrorMessage), sortKey: "CLAIMED_DATE", reverse: true, limit })
+      : response.failures;
+
     return netSuiteStepFailuresEntity.upsertMany([{
       productStoreId,
       step: orderStep.step,
       selectedErrorMessage,
       failureCount: response.failureCount,
-      failures: response.failures.map(orderStep.toRecord),
+      failures: failures.map(orderStep.toRecord),
       errorGroups: response.errorGroups.map((group: any) => ({
         errorMessage: group.errorMessage,
         recordCount: group[orderStep.recordCountKey],

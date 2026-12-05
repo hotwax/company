@@ -12,6 +12,14 @@ export interface NetSuiteStepRecord {
   nextTryDate?: unknown;
 }
 
+export interface NetSuiteSyncGraphql {
+  root: string;
+  sortKeyType: string;
+  doneField: string;
+  fields: string;
+  dateFields: string[];
+}
+
 export interface NetSuiteOrderStep {
   step: string;
   label: string;
@@ -39,6 +47,7 @@ export interface NetSuiteOrderStep {
   pendingLabel?: string;
   isResentByJob?: boolean;
   failureReason?: string;
+  syncGraphql?: NetSuiteSyncGraphql;
 }
 
 const STUCK_MEANING = "Sent in a batch more than one day ago. NetSuite has not answered. Oldest batch first.";
@@ -319,6 +328,13 @@ export const NETSUITE_ORDER_STEPS: Record<string, NetSuiteOrderStep> = {
     recordsKey: "orders",
     recordCountKey: "orderCount",
     releaseIdsKey: "orderIds",
+    syncGraphql: {
+      root: "netSuiteSalesOrderSyncs",
+      sortKeyType: "NetSuiteSalesOrderSyncSortKey",
+      doneField: "netsuiteOrderId",
+      fields: "orderId orderName orderDate claimedDate errorMessage systemMessageId batchInitDate",
+      dateFields: ["orderDate", "claimedDate", "batchInitDate"],
+    },
     toRecord: (row) => ({
       recordId: row.orderId,
       recordName: row.orderName,
