@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readOrderArrivals, summarizeArrivals } from "@/composables/useOrderArrivalMetrics";
+import { readOrderArrivals, summarizeArrivals } from "@/composables/useShopify";
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), search: vi.fn() }));
 vi.mock("@common", () => ({ api: mocks.api, useSolrSearch: () => ({ runSolrQuery: mocks.search }) }));

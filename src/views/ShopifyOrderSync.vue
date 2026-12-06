@@ -593,6 +593,7 @@ import {
   useShopifyOrderSyncPolling,
   useShopifyOrderSync,
   SHOPIFY_ORDER_SYNC_RESULT_LIMIT,
+  useOrderArrivalMetrics,
   type ShopifyOrderSyncImport,
   type ShopifyOrderSyncRecentOrder,
   type ShopifyOrderSyncSearchResult,
@@ -604,7 +605,6 @@ import { closeOutline, flashOutline, openOutline, refreshOutline } from "ionicon
 import { formatDateTime, parseDateTimeValue } from "@/utils";
 import { formatSyncDuration } from "@/utils/shopifyTransferSyncPresentation";
 import { importCountsLabel, orderImportGroups, emptyImportLabel, orderImportState, progressColor, progressStateLabel, sumReported } from "@/utils/orderImportDisplay";
-import { useOrderArrivalMetrics } from "@/composables/useOrderArrivalMetrics";
 import { useUserStore } from "@/store/user";
 import ServiceJobDetailsModal from "@/components/common/ServiceJobDetailsModal.vue";
 import SystemMessageDetailsModal from "@/components/common/SystemMessageDetailsModal.vue";
