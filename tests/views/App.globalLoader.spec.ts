@@ -67,6 +67,7 @@ vi.mock("@common", () => ({
   },
   FastTravel: harness.stub("FastTravel"),
   useSessionChangeAlert: () => ({ checkSession: () => {} }),
+  useAppUpdate: () => ({ startAppUpdateWatch: vi.fn() }),
   translate: (value: string) => value,
 }));
 

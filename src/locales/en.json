@@ -290,6 +290,7 @@
   "Live template": "Live template",
   "Loading…": "Loading…",
   "Make live": "Make live",
+  "New version available, click update to get latest version": "New version available, click update to get latest version",
   "No document templates found": "No document templates found",
   "No PDF": "No PDF",
   "No template errors": "No template errors",
@@ -4708,5 +4709,8 @@
   "Import log": "Import log",
   "Search by batch, job run, or import log ID": "Search by batch, job run, or import log ID",
   "1 run": "1 run",
-  "{count} runs": "{count} runs"
+  "{count} runs": "{count} runs",
+  "No product stores configured.": "No product stores configured.",
+  "Show more ({count} remaining)": "Show more ({count} remaining)",
+  "No facilities match your search.": "No facilities match your search."
 }

@@ -5,6 +5,7 @@
         <ion-back-button slot="start" default-href="/product-store"/>
         <ion-title>{{ productStore.storeName || productStore.productStoreId || "Product store" }}</ion-title>
       </ion-toolbar>
+      <ion-progress-bar v-if="isSaving" type="indeterminate" />
     </ion-header>
 
     <ion-content class="ion-padding-horizontal">
@@ -34,7 +35,7 @@
                 v-if="field.type === 'indicator'"
                 slot="end"
                 :checked="getIndicatorValue(productStore[field.name])"
-                :disabled="field.readonly"
+                :disabled="field.readonly || savingStore"
                 @click.prevent="updateProductStoreIndicator($event, field)"
               />
 
@@ -45,7 +46,7 @@
                 :helper-text="field.name"
                 :auto-grow="true"
                 :value="getProductStoreValue(field)"
-                :readonly="field.readonly"
+                :readonly="field.readonly || savingStore"
                 @ionBlur="updateProductStoreField($event, field)"
               />
 
@@ -57,7 +58,7 @@
                 :type="field.type === 'numeric' ? 'number' : 'text'"
                 :maxlength="field.maxlength"
                 :value="getProductStoreValue(field)"
-                :readonly="field.readonly"
+                :readonly="field.readonly || savingStore"
                 @keydown="field.type === 'numeric' ? validateInput($event) : undefined"
                 @keydown.enter="updateProductStoreField($event, field)"
                 @ionBlur="updateProductStoreField($event, field)"
@@ -78,6 +79,7 @@
                 v-if="setting.control === 'toggle'"
                 slot="end"
                 :checked="getSettingBooleanValue(setting)"
+                :disabled="Boolean(savingSettingKeys[setting.name])"
                 @click.prevent="updateProductStoreSettingToggle($event, setting)"
               />
 
@@ -88,6 +90,7 @@
                 :helper-text="setting.name"
                 type="number"
                 :value="getSettingValue(setting)"
+                :readonly="Boolean(savingSettingKeys[setting.name])"
                 @keydown="validateInput($event)"
                 @keydown.enter="updateProductStoreSettingValue($event, setting)"
                 @ionBlur="updateProductStoreSettingValue($event, setting)"
@@ -100,6 +103,7 @@
                 :helper-text="setting.name"
                 :auto-grow="true"
                 :value="getSettingValue(setting)"
+                :readonly="Boolean(savingSettingKeys[setting.name])"
                 @ionBlur="updateProductStoreSettingValue($event, setting)"
               />
             </ion-item>
@@ -111,9 +115,9 @@
 </template>
 
 <script setup lang="ts">
-import { IonBackButton, IonButton, IonContent, IonHeader, IonInput, IonItem, IonLabel, IonPage, IonTextarea, IonTitle, IonToggle, IonToolbar, onIonViewWillEnter } from "@ionic/vue";
+import { IonBackButton, IonButton, IonContent, IonHeader, IonInput, IonItem, IonLabel, IonPage, IonProgressBar, IonTextarea, IonTitle, IonToggle, IonToolbar, onIonViewWillEnter } from "@ionic/vue";
 import { commonUtil, emitter, logger, translate } from '@common'
-import { computed, defineProps } from "vue";
+import { computed, defineProps, ref } from "vue";
 import { DateTime } from "luxon";
 import router from "@/router";
 import { useProductStoreDetail, useProductStoreMutations } from "@/composables/useProductStores";
@@ -140,6 +144,21 @@ const props = defineProps(["productStoreId"]);
 const {
   current: productStore, settings, load, reloadDetail, reloadSettings,
 } = useProductStoreDetail(props.productStoreId);
+
+const pendingStoreWrites = ref(0);
+const savingSettingKeys = ref<Record<string, boolean>>({});
+const savingStore = computed(() => pendingStoreWrites.value > 0);
+const isSaving = computed(() => savingStore.value || Object.values(savingSettingKeys.value).some(Boolean));
+let storeWriteChain: Promise<void> = Promise.resolve();
+
+function enqueueStoreWrite(task: () => Promise<void>): Promise<void> {
+  pendingStoreWrites.value += 1;
+  const run = storeWriteChain.catch(() => undefined).then(task);
+  storeWriteChain = run.catch(() => undefined).finally(() => {
+    pendingStoreWrites.value = Math.max(0, pendingStoreWrites.value - 1);
+  });
+  return storeWriteChain;
+}
 
 const idMaxLength = 20;
 const idLongMaxLength = 60;
@@ -257,15 +276,6 @@ const productStoreSections: Array<{ title: string; fields: ProductStoreField[] }
       field("autoOrderCcTryLaterNsf", "Auto order try later for NSF", "indicator"),
       field("autoOrderCcTryLaterMax", "Auto order try later max", "numeric")
     ]
-  },
-  {
-    title: "Deprecated storefront fields",
-    fields: [
-      field("oldStyleSheet", "Old style sheet", "url"),
-      field("oldHeaderLogo", "Old header logo", "url"),
-      field("oldHeaderMiddleBackground", "Old header middle background", "url"),
-      field("oldHeaderRightBackground", "Old header right background", "url")
-    ]
   }
 ];
 
@@ -358,9 +368,13 @@ const productStoreSettingSections: Array<{ title: string; settings: ProductStore
 ];
 
 onIonViewWillEnter(async() => {
-  emitter.emit("presentLoader");
-  await load()
-  emitter.emit("dismissLoader");
+  if (!productStore.value?.productStoreId) {
+    emitter.emit("presentLoader");
+    await load();
+    emitter.emit("dismissLoader");
+  } else {
+    await load();
+  }
 })
 
 function openSetupGuide() {
@@ -420,40 +434,46 @@ function getEventValue(event: any) {
 
 async function updateProductStoreIndicator(event: any, field: ProductStoreField) {
   event.stopImmediatePropagation?.();
-  if(field.readonly) return;
+  if(field.readonly || savingStore.value) return;
   const nextValue = getIndicatorValue(productStore.value?.[field.name]) ? "N" : "Y";
   await saveProductStoreField(field, nextValue);
 }
 
 async function updateProductStoreField(event: any, field: ProductStoreField) {
-  if(field.readonly) return;
+  if(field.readonly || savingStore.value) return;
   const nextValue = getEventValue(event).trim();
   if(getProductStoreValue(field) === nextValue) return;
   await saveProductStoreField(field, nextValue);
 }
 
 async function saveProductStoreField(field: ProductStoreField, value: any) {
-  emitter.emit("presentLoader")
-  try {
-    const payload = { ...productStore.value, [field.name]: value }
-    const resp = await useProductStoreMutations(payload.productStoreId).updateStore(payload);
-    if(!commonUtil.hasError(resp)) {
-      commonUtil.showToast(translate("Product store setting updated successfully."))
-      // Moqui returns nothing useful from an update; re-read rather than trusting the local patch.
-      await reloadDetail()
-    } else {
-      throw resp.data;
+  return enqueueStoreWrite(async () => {
+    const storeId = String(productStore.value?.productStoreId || props.productStoreId || "").trim();
+    if(!storeId) return;
+
+    try {
+      const resp = await useProductStoreMutations(storeId).updateStore({
+        productStoreId: storeId,
+        [field.name]: value,
+      });
+      if(!commonUtil.hasError(resp)) {
+        // Moqui returns nothing useful from an update; re-read before unlocking so subsequent edits see committed state.
+        await reloadDetail();
+        commonUtil.showToast(translate("Product store setting updated successfully."));
+      } else {
+        throw resp.data;
+      }
+    } catch(error: any) {
+      const serverError = commonUtil.getErrorMessage(error);
+      logger.error(error);
+      commonUtil.showToast(`${translate("Failed to update product store settings.")} ${serverError}`);
     }
-  } catch(error: any) {
-    const serverError = commonUtil.getErrorMessage(error);
-    logger.error(error);
-    commonUtil.showToast(`${translate("Failed to update product store settings.")} ${serverError}`);
-  }
-  emitter.emit("dismissLoader")
+  });
 }
 
 async function updateProductStoreSettingToggle(event: any, setting: ProductStoreSettingConfig) {
   event.stopImmediatePropagation?.();
+  if(savingSettingKeys.value[setting.name]) return;
   const checked = getSettingBooleanValue(setting);
   const nextValue = setting.booleanFormat === "yn"
     ? (checked ? "N" : "Y")
@@ -462,28 +482,33 @@ async function updateProductStoreSettingToggle(event: any, setting: ProductStore
 }
 
 async function updateProductStoreSettingValue(event: any, setting: ProductStoreSettingConfig) {
+  if(savingSettingKeys.value[setting.name]) return;
   const nextValue = getEventValue(event).trim();
   if(getSettingValue(setting) === nextValue) return;
   await saveProductStoreSetting(setting, nextValue);
 }
 
 async function saveProductStoreSetting(setting: ProductStoreSettingConfig, settingValue: string) {
+  if(savingSettingKeys.value[setting.name]) return;
+  const storeId = String(productStore.value?.productStoreId || props.productStoreId || "").trim();
+  if(!storeId) return;
+
   const settingEnums = Object.keys(settings.value).length ? JSON.parse(JSON.stringify(settings.value)) : {}
   const payload = settingEnums[setting.name]
     ? { ...settingEnums[setting.name], settingValue }
     : {
       fromDate: DateTime.now().toMillis(),
-      productStoreId: productStore.value.productStoreId,
+      productStoreId: storeId,
       settingTypeEnumId: setting.name,
       settingValue
     }
 
-  emitter.emit("presentLoader")
+  savingSettingKeys.value = { ...savingSettingKeys.value, [setting.name]: true };
   try {
-    const resp = await useProductStoreMutations(payload.productStoreId).saveSettings(payload);
+    const resp = await useProductStoreMutations(storeId).saveSettings(payload);
     if(!commonUtil.hasError(resp)) {
-      await reloadSettings()
-      commonUtil.showToast(translate("Product store setting updated successfully."))
+      await reloadSettings();
+      commonUtil.showToast(translate("Product store setting updated successfully."));
     } else {
       throw resp.data;
     }
@@ -491,8 +516,11 @@ async function saveProductStoreSetting(setting: ProductStoreSettingConfig, setti
     const serverError = commonUtil.getErrorMessage(error);
     logger.error("Failed to update product store settings", error);
     commonUtil.showToast(`${translate("Failed to update product store settings.")} ${serverError}`);
+  } finally {
+    const next = { ...savingSettingKeys.value };
+    delete next[setting.name];
+    savingSettingKeys.value = next;
   }
-  emitter.emit("dismissLoader")
 }
 
 function validateInput(event: any) {
