@@ -175,7 +175,7 @@ import {
   useFacilityMutations, useFacilityOrderCounts, useFacilitySearchQuery, useFacilityGroupMembershipReader,
   useFacilitySellOnline,
 } from "@/composables/useFacilities";
-import { useProductStores } from "@/composables/useProductStores";
+import { useProductStoreFacilities, useProductStores } from "@/composables/useProductStores";
 import {
   IonButton,
   IonButtons,
@@ -222,6 +222,7 @@ const { facilities: allCachedFacilities, hydrated } = useFacilities({ excludeVir
 const { facilityTypes } = useFacilityTypes({ excludeVirtual: true });
 const { facilityGroups: allCachedGroups } = useFacilityGroups();
 const { productStores } = useProductStores();
+const { productStoreFacilities } = useProductStoreFacilities();
 const { groupsByFacility, facilityIdsByGroup } = useGroupMembershipIndex();
 
 const { query, setQuery, resetQuery } = useFacilitySearchQuery();
@@ -247,11 +248,21 @@ const visibleCount = ref<number>(Number(import.meta.env.VITE_VIEW_SIZE));
 const searchText = ref(query.value.queryString || "");
 let searchDebounceHandle: ReturnType<typeof setTimeout> | undefined;
 
+const storeFacilityIds = computed(() => {
+  if (!query.value.productStoreId) return null;
+  return new Set(
+    productStoreFacilities.value
+      .filter((row: any) => row.productStoreId === query.value.productStoreId)
+      .map((row: any) => row.facilityId)
+  );
+});
+
 const filteredFacilities = computed(() => {
   const q = query.value;
   const keyword = searchText.value?.trim().toLowerCase();
+  const selectedStoreFacilityIds = storeFacilityIds.value;
   return allFacilities.value.filter((facility: any) => {
-    if (q.productStoreId && facility.productStoreId !== q.productStoreId) return false;
+    if (selectedStoreFacilityIds && !selectedStoreFacilityIds.has(facility.facilityId)) return false;
     if (q.facilityTypeId && facility.facilityTypeId !== q.facilityTypeId) return false;
     if (groupFacilityIds.value && !groupFacilityIds.value.has(facility.facilityId)) return false;
     if (keyword && !facility.facilityName?.toLowerCase().includes(keyword)) return false;

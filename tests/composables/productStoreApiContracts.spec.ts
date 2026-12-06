@@ -452,4 +452,45 @@ describe("Product Store API contracts", () => {
       method: "POST",
     });
   });
+
+  it("serializes concurrent updateStore mutations per productStoreId through cache reconciliation", async () => {
+    let resolveFirstPut!: (response: { data: Record<string, never> }) => void;
+    let resolveFirstRefresh!: () => void;
+
+    mocks.api.mockImplementationOnce(
+      () => new Promise((resolve) => {
+        resolveFirstPut = resolve;
+      }),
+    );
+    mocks.refreshAfterMutation.mockImplementationOnce(
+      () => new Promise<void>((resolve) => {
+        resolveFirstRefresh = resolve;
+      }),
+    );
+
+    const first = useProductStoreMutations("STORE_SERIAL").updateStore({ storeName: "First" });
+    const second = useProductStoreMutations("STORE_SERIAL").updateStore({ companyName: "Second" });
+
+    expect(mocks.api).toHaveBeenCalledTimes(1);
+    expect(mocks.api).toHaveBeenLastCalledWith({
+      url: "admin/productStores/STORE_SERIAL",
+      method: "put",
+      data: { storeName: "First", productStoreId: "STORE_SERIAL" },
+    });
+
+    resolveFirstPut({ data: {} });
+    await vi.waitFor(() => expect(mocks.refreshAfterMutation).toHaveBeenCalledTimes(1));
+    expect(mocks.api).toHaveBeenCalledTimes(1);
+
+    resolveFirstRefresh();
+    await first;
+    await second;
+
+    expect(mocks.api).toHaveBeenCalledTimes(2);
+    expect(mocks.api).toHaveBeenLastCalledWith({
+      url: "admin/productStores/STORE_SERIAL",
+      method: "put",
+      data: { companyName: "Second", productStoreId: "STORE_SERIAL" },
+    });
+  });
 });

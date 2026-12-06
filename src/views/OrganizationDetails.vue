@@ -134,10 +134,20 @@
 
         <ion-card>
           <ion-card-header>
-            <ion-card-title>{{ translate("Owned facilities") }}</ion-card-title>
+            <ion-card-title>
+              {{ translate("Owned facilities") }}
+              <span v-if="facilitiesHydrated"> ({{ facilities.length }})</span>
+            </ion-card-title>
           </ion-card-header>
+
+          <ion-searchbar
+            v-if="facilities.length > 5"
+            v-model="facilitySearchQuery"
+            :placeholder="translate('Search facilities')"
+          />
+
           <ion-item
-            v-for="facility in facilities"
+            v-for="facility in visibleOwnedFacilities"
             :key="facility.facilityId"
             button
             :router-link="`/facility-details/${encodeURIComponent(facility.facilityId)}`"
@@ -147,6 +157,17 @@
               <p>{{ facility.facilityId }}</p>
             </ion-label>
           </ion-item>
+
+          <ion-item v-if="!facilitySearchQuery.trim() && filteredOwnedFacilities.length > maxVisibleFacilities" lines="none">
+            <ion-button fill="clear" @click="maxVisibleFacilities += 25">
+              {{ translate("Show more ({count} remaining)", { count: filteredOwnedFacilities.length - maxVisibleFacilities }) }}
+            </ion-button>
+          </ion-item>
+
+          <ion-item v-if="facilitySearchQuery.trim() && !filteredOwnedFacilities.length" lines="none">
+            <ion-label>{{ translate("No facilities match your search.") }}</ion-label>
+          </ion-item>
+
           <ion-item v-if="facilitiesHydrated && !facilities.length" lines="none">
             <ion-label>{{ translate("No facilities are owned by this organization") }}</ion-label>
           </ion-item>
@@ -187,6 +208,7 @@ import {
   IonListHeader,
   IonNote,
   IonPage,
+  IonSearchbar,
   IonSelect,
   IonSelectOption,
   IonSkeletonText,
@@ -236,6 +258,25 @@ const nextExternalId = ref("");
 const savingExternalId = ref(false);
 const selectedParentId = ref("");
 const moving = ref(false);
+
+const facilitySearchQuery = ref("");
+const maxVisibleFacilities = ref(10);
+
+const filteredOwnedFacilities = computed(() => {
+  const query = facilitySearchQuery.value.trim().toLowerCase();
+  if (!query) return facilities.value;
+  return facilities.value.filter((fac: any) =>
+    (fac.facilityName && fac.facilityName.toLowerCase().includes(query)) ||
+    (fac.facilityId && fac.facilityId.toLowerCase().includes(query))
+  );
+});
+
+const visibleOwnedFacilities = computed(() => {
+  if (facilitySearchQuery.value.trim()) {
+    return filteredOwnedFacilities.value;
+  }
+  return filteredOwnedFacilities.value.slice(0, maxVisibleFacilities.value);
+});
 
 watch(parentId, (value) => { selectedParentId.value = value; }, { immediate: true });
 
