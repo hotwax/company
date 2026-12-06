@@ -50,6 +50,12 @@ export function useProductStoreShippingMethodsLive() {
   return { fetchShippingMethodsFor };
 }
 
+/** All cached productStoreFacility associations. */
+export function useProductStoreFacilities() {
+  const { records, hydrated } = useLiveEntity<any>(companyDb.tables.productStoreFacilities);
+  return { productStoreFacilities: records, hydrated };
+}
+
 /** How many facilities each product store is associated with, from the cached association table. */
 export function useProductStoreFacilityCounts() {
   const { records } = useLiveEntity<any>(companyDb.tables.productStoreFacilities);

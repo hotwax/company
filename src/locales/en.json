@@ -4648,5 +4648,8 @@
   "This browser is now signed in to {instance} from another tab or app. Reload to continue.": "This browser is now signed in to {instance} from another tab or app. Reload to continue.",
   "Reload": "Reload",
   "Session changed": "Session changed",
-  "This browser is now signed in to a different session from another tab or app. Reload to continue.": "This browser is now signed in to a different session from another tab or app. Reload to continue."
+  "This browser is now signed in to a different session from another tab or app. Reload to continue.": "This browser is now signed in to a different session from another tab or app. Reload to continue.",
+  "No product stores configured.": "No product stores configured.",
+  "Show more ({count} remaining)": "Show more ({count} remaining)",
+  "No facilities match your search.": "No facilities match your search."
 }

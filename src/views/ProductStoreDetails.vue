@@ -257,15 +257,6 @@ const productStoreSections: Array<{ title: string; fields: ProductStoreField[] }
       field("autoOrderCcTryLaterNsf", "Auto order try later for NSF", "indicator"),
       field("autoOrderCcTryLaterMax", "Auto order try later max", "numeric")
     ]
-  },
-  {
-    title: "Deprecated storefront fields",
-    fields: [
-      field("oldStyleSheet", "Old style sheet", "url"),
-      field("oldHeaderLogo", "Old header logo", "url"),
-      field("oldHeaderMiddleBackground", "Old header middle background", "url"),
-      field("oldHeaderRightBackground", "Old header right background", "url")
-    ]
   }
 ];
 
@@ -358,9 +349,13 @@ const productStoreSettingSections: Array<{ title: string; settings: ProductStore
 ];
 
 onIonViewWillEnter(async() => {
-  emitter.emit("presentLoader");
-  await load()
-  emitter.emit("dismissLoader");
+  if (!productStore.value?.productStoreId) {
+    emitter.emit("presentLoader");
+    await load();
+    emitter.emit("dismissLoader");
+  } else {
+    await load();
+  }
 })
 
 function openSetupGuide() {
@@ -433,7 +428,6 @@ async function updateProductStoreField(event: any, field: ProductStoreField) {
 }
 
 async function saveProductStoreField(field: ProductStoreField, value: any) {
-  emitter.emit("presentLoader")
   try {
     const payload = { ...productStore.value, [field.name]: value }
     const resp = await useProductStoreMutations(payload.productStoreId).updateStore(payload);
@@ -449,7 +443,6 @@ async function saveProductStoreField(field: ProductStoreField, value: any) {
     logger.error(error);
     commonUtil.showToast(`${translate("Failed to update product store settings.")} ${serverError}`);
   }
-  emitter.emit("dismissLoader")
 }
 
 async function updateProductStoreSettingToggle(event: any, setting: ProductStoreSettingConfig) {
@@ -478,7 +471,6 @@ async function saveProductStoreSetting(setting: ProductStoreSettingConfig, setti
       settingValue
     }
 
-  emitter.emit("presentLoader")
   try {
     const resp = await useProductStoreMutations(payload.productStoreId).saveSettings(payload);
     if(!commonUtil.hasError(resp)) {
@@ -492,7 +484,6 @@ async function saveProductStoreSetting(setting: ProductStoreSettingConfig, setti
     logger.error("Failed to update product store settings", error);
     commonUtil.showToast(`${translate("Failed to update product store settings.")} ${serverError}`);
   }
-  emitter.emit("dismissLoader")
 }
 
 function validateInput(event: any) {
