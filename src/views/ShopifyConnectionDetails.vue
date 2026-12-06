@@ -232,7 +232,7 @@
           </section>
         </div>
 
-        <div class="ion-margin-top">
+        <div v-if="canDebugConnectionState" class="ion-margin-top">
           <h1>{{ translate("Debug") }}</h1>
           <section>
             <ion-item class="item-box" lines="none">
@@ -242,6 +242,7 @@
               </ion-label>
               <ion-select slot="end" interface="popover" v-model="debugPageState">
                 <ion-select-option value="live">{{ translate("Live data") }}</ion-select-option>
+                <ion-select-option value="loading">{{ translate("Loading") }}</ion-select-option>
                 <ion-select-option value="setup-required">{{ translate("First time setup") }}</ion-select-option>
                 <ion-select-option value="incompatible">{{ translate("Upgrade required") }}</ion-select-option>
                 <ion-select-option value="upgrade-ready">{{ translate("Upgrade to new sync") }}</ion-select-option>
@@ -530,6 +531,8 @@ import { formatDateTime, parseDateTimeValue } from '@/utils';
 import { DateTime } from "luxon";
 import { computed, defineProps, reactive, ref, watch } from "vue";
 import router from "@/router";
+import Actions from "@/authorization/actions";
+import { useAuth } from "@/composables/useSecurity";
 import ShopifyOrderSyncCard from "@/components/shopify-order-sync/ShopifyOrderSyncCard.vue";
 import {
   fetchEligibility,
@@ -562,6 +565,8 @@ import { useServiceJobs } from "@/composables/useServiceJobs";
 const SHOPIFY_SHOP_ACCESS_SCOPE_ENUM_TYPE = "ShopifyShopAccessScope";
 
 const props = defineProps(['id']);
+const { hasPermission } = useAuth();
+const canDebugConnectionState = computed(() => hasPermission(Actions.APP_SHOPIFY_SYNC_ADMIN));
 const isLoading = ref(true);
 const isSyncSummaryLoading = ref(true);
 const selectedShopLoadError = ref<string | null>(null);
@@ -570,9 +575,11 @@ const PRODUCT_SYNC_ACTIVITY_GRAPH_WIDTH = 320;
 const PRODUCT_SYNC_ACTIVITY_GRAPH_HEIGHT = 96;
 const PRODUCT_SYNC_ACTIVITY_GRAPH_PADDING_X = 12;
 const PRODUCT_SYNC_ACTIVITY_GRAPH_PADDING_Y = 12;
-type DebugPageState = "live" | "setup-required" | "incompatible" | "upgrade-ready" | "teardown-needed" | "upgraded";
+type DebugPageState = "live" | "loading" | "setup-required" | "incompatible" | "upgrade-ready" | "teardown-needed" | "upgraded";
 const { currentSyncRun, fetchSyncRun, clearSyncRun } = useShopifyProductSyncRun();
 const debugPageState = ref<DebugPageState>("live");
+const effectiveDebugPageState = computed<DebugPageState>(() =>
+  canDebugConnectionState.value ? debugPageState.value : "live");
 /**
  * Product sync state, LIVE from the cache.
  *
@@ -666,14 +673,14 @@ const {
   batchActive: orderSyncBatchActive,
 } = useShopifyOrderSyncCard(() => props.id, { error: () => selectedShopLoadError.value });
 const effectiveProductSyncMigrationEligibility = computed(() => {
-  if (debugPageState.value === "incompatible") {
+  if (effectiveDebugPageState.value === "incompatible") {
     return {
       ...productSyncMigrationEligibility.value,
       isEligible: false
     };
   }
 
-  if (debugPageState.value !== "live") {
+  if (effectiveDebugPageState.value !== "live" && effectiveDebugPageState.value !== "loading") {
     return {
       ...productSyncMigrationEligibility.value,
       isEligible: true
@@ -683,21 +690,21 @@ const effectiveProductSyncMigrationEligibility = computed(() => {
   return productSyncMigrationEligibility.value;
 });
 const hasCurrentProductSyncMessages = computed(() => {
-  if (debugPageState.value === "setup-required" || debugPageState.value === "upgrade-ready" || debugPageState.value === "incompatible") return false;
-  if (debugPageState.value === "teardown-needed" || debugPageState.value === "upgraded") return true;
+  if (effectiveDebugPageState.value === "setup-required" || effectiveDebugPageState.value === "upgrade-ready" || effectiveDebugPageState.value === "incompatible") return false;
+  if (effectiveDebugPageState.value === "teardown-needed" || effectiveDebugPageState.value === "upgraded") return true;
   return !!productSyncSummary.value.syncRunState?.latestSystemMessage || !!productSyncSummary.value.syncRunState?.systemMessages?.length;
 });
 const hasShopifyWriteAccess = computed(() => {
-  if (debugPageState.value === "setup-required" || debugPageState.value === "upgrade-ready" || debugPageState.value === "teardown-needed" || debugPageState.value === "upgraded") return true;
+  if (effectiveDebugPageState.value === "setup-required" || effectiveDebugPageState.value === "upgrade-ready" || effectiveDebugPageState.value === "teardown-needed" || effectiveDebugPageState.value === "upgraded") return true;
   return !!shopifyAccessState.value.hasWriteAccess;
 });
 const shouldShowProductSyncWidget = computed(() => {
   return hasCurrentProductSyncMessages.value;
 });
 const hasActiveLegacyProductSync = computed(() => {
-  if (debugPageState.value === "setup-required") return false;
-  if (debugPageState.value === "upgrade-ready" || debugPageState.value === "teardown-needed") return true;
-  if (debugPageState.value === "upgraded") return false;
+  if (effectiveDebugPageState.value === "setup-required") return false;
+  if (effectiveDebugPageState.value === "upgrade-ready" || effectiveDebugPageState.value === "teardown-needed") return true;
+  if (effectiveDebugPageState.value === "upgraded") return false;
   return [
     ...legacyProductSyncState.value.legacySystemMessageTypes,
     ...legacyProductSyncState.value.legacyServiceJobs,
@@ -973,6 +980,7 @@ const { syncedAt: syncSyncedAt, workerError: syncWorkerError } = useShopifyConne
  * answer: it releases the card, and the card's subtitle says the status could not be read.
  */
 const isProductSyncCardLoading = computed(() =>
+  effectiveDebugPageState.value === "loading" ||
   isSyncSummaryLoading.value ||
   (!shouldShowProductSyncWidget.value && !syncSyncedAt.syncRun && !syncWorkerError.value));
 
