@@ -90,6 +90,25 @@ export function useTypedEnums(enumTypeId: string) {
   return { values, enumItems, descriptionById: enumItems, labelFor, hydrated };
 }
 
+/** Include a retired or retyped reason while NetSuite still refers to its ID. */
+export function useInventoryVarianceReasons(configuredIds: () => Iterable<string>) {
+  const seed = useSeedData();
+  const values = computed(() => {
+    const remaining = new Set(configuredIds());
+    const options = seed.enums().flatMap(row => {
+      const configured = remaining.delete(row.enumId);
+      const businessReason = row.enumTypeId === "INV_VARIANCE_REASON";
+
+      return configured || businessReason ? [{ enumId: row.enumId, label: row.enumName || row.description || row.enumId, businessReason }] : [];
+    });
+    for(const enumId of remaining) options.push({ enumId, label: enumId, businessReason: false });
+
+    return options.sort((a, b) => a.label.localeCompare(b.label) || a.enumId.localeCompare(b.enumId));
+  });
+  const hydrated = seedHydrated(() => seed.getEnumsByType("INV_VARIANCE_REASON"), () => seed.enums());
+  return { values, hydrated };
+}
+
 /** Enum types (id → description). */
 export function useEnumTypes() {
   const seed = useSeedData();
