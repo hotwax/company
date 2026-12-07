@@ -1457,7 +1457,7 @@ async function fetchCompany() {
     // util store this read from is gone.
     const partyId = await useOrganization().loadOrganizationPartyId()
     const resp = await api({
-      url: `admin/organizations/${partyId}`,
+      url: `oms/organizations/${partyId}`,
       method: "get",
       params: { partyId }
     })
