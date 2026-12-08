@@ -95,7 +95,7 @@ import {
 import { addOutline, pencilOutline, trashOutline } from "ionicons/icons";
 import { commonUtil, logger, translate } from "@common";
 import {
-  deleteShippingGatewayAuth,
+  deleteUnusedGatewayAuth,
   fetchShippingCarrierConfigs,
   fetchShippingGatewayAuths,
   fetchShippingGatewayConfigs,
@@ -187,7 +187,7 @@ async function confirmDelete(auth: ShippingGatewayAuth) {
           text: translate("Delete"),
           role: "destructive",
           handler: () => {
-            void deleteShippingGatewayAuth(auth.shippingGatewayAuthId)
+            void deleteUnusedGatewayAuth(auth.shippingGatewayAuthId)
               .then(() => commonUtil.showToast(translate("Carrier credentials deleted successfully.")))
               .catch((error) => {
                 logger.error(error);

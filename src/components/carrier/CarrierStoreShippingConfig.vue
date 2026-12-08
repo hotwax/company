@@ -150,6 +150,8 @@ import {
 } from "@/composables/useUnigate";
 import { useStoreShippingFacilities } from "@/composables/useCarrierShippingFacilities";
 import { carrierConfigsFor } from "@/utils/shippingGateway";
+import { translateMutationError } from "@/utils/errorPresentation";
+import { isCacheReconciliationError } from "@/utils/db/cacheReconciliationError";
 
 type StoreFacility = { facilityId: string; facilityName: string; parentTypeId?: string };
 
@@ -247,7 +249,9 @@ async function createFacilityConfig(facility: StoreFacility) {
     await saveCarrierStoreConfig(copy as unknown as ShippingCarrierConfig);
   } catch (error) {
     logger.error(error);
-    commonUtil.showToast(`${translate("Failed to save carrier mapping.")} ${commonUtil.getErrorMessage(error)}`);
+    commonUtil.showToast(isCacheReconciliationError(error)
+      ? translateMutationError(error, "Failed to save carrier mapping.")
+      : `${translate("Failed to save carrier mapping.")} ${commonUtil.getErrorMessage(error)}`);
     return;
   } finally {
     pendingFacilityId.value = "";

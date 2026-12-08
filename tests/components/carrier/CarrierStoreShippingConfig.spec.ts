@@ -3,12 +3,16 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 
-const harness = vi.hoisted(() => ({ rows: [] as any[], calls: [] as any[], alerts: [] as any[], modals: [] as any[] }));
+const harness = vi.hoisted(() => ({ rows: [] as any[], calls: [] as any[], alerts: [] as any[], modals: [] as any[], failReread: false }));
 
 vi.mock("@common", () => ({
   api: async (request: any) => {
     harness.calls.push(request);
-    if(request.url === "poorti/carrierConfigs") {return { data: [...harness.rows] }}
+    if(request.url === "poorti/carrierConfigs") {
+      if(harness.failReread && harness.calls.some((call) => call.method === "post")) {throw new Error("offline")}
+
+      return { data: [...harness.rows] };
+    }
     if(request.url === "oms/shipping/gatewayAuths") {
       return { data: { shipAuthList: [{ shippingGatewayAuthId: "A", shippingGatewayConfigId: "FEDEX", description: "FedEx US" }] } };
     }
@@ -61,6 +65,7 @@ describe("CarrierStoreShippingConfig", () => {
     harness.calls = [];
     harness.alerts = [];
     harness.modals = [];
+    harness.failReread = false;
   });
 
   it("copies the store default when a facility is selected, then opens it", async () => {
@@ -75,6 +80,17 @@ describe("CarrierStoreShippingConfig", () => {
     expect(post.data.carrierConfigId).toBeUndefined();
     expect(post.data.tenantPartyId).toBeUndefined();
     expect(harness.modals[0].componentProps).toMatchObject({ facilityId: "F1", config: { carrierConfigId: "NEW" } });
+  });
+
+  it("opens no create form when the copy is saved but cannot be re-read", async () => {
+    harness.failReread = true;
+    const wrapper = await mountSection();
+
+    await checkbox(wrapper).trigger("click");
+    await flushPromises();
+
+    expect(harness.calls.some((call) => call.method === "post")).toBe(true);
+    expect(harness.modals).toHaveLength(0);
   });
 
   it("saves nothing before the form when there is no store default", async () => {

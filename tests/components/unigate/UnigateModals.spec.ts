@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiMock = vi.fn();
@@ -64,6 +64,31 @@ describe("Unigate Modals", () => {
     expect(wrapper.find("[data-testid='gateway-auth-baseurl-input']").exists()).toBe(true);
     expect(wrapper.find("[data-testid='gateway-auth-desc-input']").exists()).toBe(false);
     expect(wrapper.find("[data-testid='save-gateway-auth-btn']").exists()).toBe(true);
+  });
+
+  it("takes the next credential id when another session saved the first one meanwhile", async () => {
+    const auths: any[] = [];
+    apiMock.mockImplementation(async ({ url, method }: any) => {
+      if (method === "post") return { data: {} };
+      if (url === "oms/systemMessageRemotes") {
+        return { data: { systemMessageRemoteList: [{ systemMessageRemoteId: "UNIGATE_CONFIG", internalId: "T", sendUrl: "https://unigate.test" }] } };
+      }
+      if (url === "oms/shipping/gatewayConfigs") return { data: { shipGatewayConfigList: [{ shippingGatewayConfigId: "FEDEX" }] } };
+      return { data: { shipAuthList: [...auths] } };
+    });
+    const Modal = (await import("@/components/unigate/CreateShippingGatewayAuthModal.vue")).default;
+    const wrapper = mount(Modal, { props: { defaultConfigId: "FEDEX" } });
+    await flushPromises();
+    for (const [testId, value] of [["username", "key"], ["publickey", "secret"], ["baseurl", "https://apis.fedex.test"]]) {
+      wrapper.findComponent(`[data-testid='gateway-auth-${testId}-input']`).vm.$emit("update:modelValue", value);
+    }
+    auths.push({ shippingGatewayAuthId: "T_FEDEX", shippingGatewayConfigId: "FEDEX" });
+
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+
+    const post = apiMock.mock.calls.map(([request]) => request).find((request) => request.method === "post");
+    expect(post.data.shippingGatewayAuthId).toBe("T_FEDEX_2");
   });
 
   it("renders ShippingCarrierConfigModal with carrier, store, and auth selects", async () => {

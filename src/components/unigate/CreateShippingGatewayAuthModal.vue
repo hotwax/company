@@ -262,6 +262,11 @@ async function save() {
   if (!isValid.value || isSaving.value) return;
   isSaving.value = true;
   try {
+    if (!isEdit.value) {
+      // Saving an existing id overwrites it, so pick the id from the list as it is now.
+      await fetchShippingGatewayAuths(true);
+      if (status.value.auths !== "success") throw new Error(translate("Unable to load carrier credentials."));
+    }
     const payload = {
       shippingGatewayConfigId: formData.shippingGatewayConfigId,
       // Not edited here; sent back so an update does not clear one saved earlier.

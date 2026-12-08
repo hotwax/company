@@ -3,6 +3,7 @@ import { api, commonUtil, logger, translate } from "@common";
 import { refreshAfterMutation } from "@/db/appDbSync";
 import { onSessionCleared } from "./sessionScope";
 import { carrierConfigsFor, isGatewayForCarrier } from "@/utils/shippingGateway";
+import { CacheReconciliationError } from "@/utils/db/cacheReconciliationError";
 
 const log = {
   error: (...args: any[]) => (typeof logger !== "undefined" && logger?.error ? logger.error(...args) : console.error(...args)),
@@ -310,6 +311,7 @@ export const fetchShippingCarrierConfigs = queued(async (force): Promise<Shippin
     // Read from poorti: the oms/shipping list hides rows without a tenantPartyId, which label
     // generation still uses. Writes stay on oms/shipping so new rows are stamped with the tenant.
     const rows: ShippingCarrierConfig[] = [];
+    let complete = false;
     for(let pageIndex = 0; pageIndex < CARRIER_CONFIG_MAX_PAGES; pageIndex++) {
       const resp = await safeApi({
         url: "poorti/carrierConfigs",
@@ -317,10 +319,15 @@ export const fetchShippingCarrierConfigs = queued(async (force): Promise<Shippin
         params: { pageIndex, pageSize: CARRIER_CONFIG_PAGE_SIZE },
       });
       assertUnigateMutation(resp);
-      const page = unwrapList(resp.data, "carrierConfigList");
+      const page: any = Array.isArray(resp.data) ? resp.data : resp.data?.carrierConfigList;
+      if(!Array.isArray(page)) {throw new Error("Unsupported carrier configuration response");}
       rows.push(...page);
-      if(page.length < CARRIER_CONFIG_PAGE_SIZE) {break;}
+      if(page.length < CARRIER_CONFIG_PAGE_SIZE) {
+        complete = true;
+        break;
+      }
     }
+    if(!complete) {throw new Error("Carrier configuration list is incomplete");}
     state.shippingCarrierConfigs = rows;
     status.carrierConfigs = "success";
   } catch (err) {
@@ -338,6 +345,10 @@ export async function saveShippingCarrierConfig(data: ShippingCarrierConfig): Pr
   });
   assertUnigateMutation(response);
   await fetchShippingCarrierConfigs(true);
+  // The row is saved; callers must not offer to create it again.
+  if(status.carrierConfigs === "error") {
+    throw new CacheReconciliationError("shippingCarrierConfig", { carrierConfigId: data.carrierConfigId });
+  }
 }
 
 /**
@@ -364,6 +375,18 @@ export async function deleteShippingCarrierConfig(carrierConfigId: string): Prom
   });
   assertUnigateMutation(response);
   await fetchShippingCarrierConfigs(true);
+}
+
+/** Deletes a credential only after a fresh read shows that no shipping setting uses it. */
+export async function deleteUnusedGatewayAuth(shippingGatewayAuthId: string): Promise<void> {
+  const rows = await fetchShippingCarrierConfigs(true);
+  if(status.carrierConfigs === "error") {
+    throw new Error(translate("Existing carrier configurations could not be read."));
+  }
+  if(rows.some((row) => row.gatewayAuthId === shippingGatewayAuthId)) {
+    throw new Error(translate("Choose other credentials in the shipping settings that use these before deleting them."));
+  }
+  await deleteShippingGatewayAuth(shippingGatewayAuthId);
 }
 
 // =============================================================================================

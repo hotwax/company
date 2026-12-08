@@ -207,6 +207,8 @@ import { useFacilities } from "@/composables/useFacilities";
 import { type CarrierConfigOptionField, SHIPPING_GATEWAY_PROFILES } from "@/config/shippingGateways";
 import { useEnumOptions, useWeightUoms } from "@/composables/useSeed";
 import { isGatewayForCarrier } from "@/utils/shippingGateway";
+import { translateMutationError } from "@/utils/errorPresentation";
+import { isCacheReconciliationError } from "@/utils/db/cacheReconciliationError";
 
 const props = defineProps<{
   config?: ShippingCarrierConfig | null;
@@ -372,8 +374,14 @@ async function save() {
     commonUtil.showToast(translate("Carrier mapping saved successfully."));
     dismiss(true);
   } catch (err: any) {
-    const serverError = commonUtil.getErrorMessage(err);
     logger.error(err);
+    // Saved but not re-read: close, so the same row is not submitted again.
+    if (isCacheReconciliationError(err)) {
+      commonUtil.showToast(translateMutationError(err, "Failed to save carrier mapping."));
+      dismiss(true);
+      return;
+    }
+    const serverError = commonUtil.getErrorMessage(err);
     commonUtil.showToast(`${translate("Failed to save carrier mapping.")} ${serverError}`);
   } finally {
     isSaving.value = false;

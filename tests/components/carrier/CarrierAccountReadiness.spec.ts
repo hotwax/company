@@ -63,4 +63,23 @@ describe("CarrierAccountReadiness", () => {
     expect(wrapper.text()).toContain("1 of 1 configured");
     apiMock.mockImplementation(original);
   });
+
+  it("does not delete a credential that was linked after the page loaded, or when that cannot be checked", async () => {
+    const original = apiMock.getMockImplementation()!;
+    const { deleteUnusedGatewayAuth } = await import("@/composables/useUnigate");
+    const deletes = () => apiMock.mock.calls.filter(([request]: any) => request.method === "delete");
+
+    apiMock.mockImplementation(async (request: any) => request.url === "poorti/carrierConfigs"
+      ? { data: [{ carrierConfigId: "C9", gatewayAuthId: "T_PUROLATOR" }] }
+      : original(request));
+    await expect(deleteUnusedGatewayAuth("T_PUROLATOR")).rejects.toThrow("Choose other credentials");
+
+    apiMock.mockImplementation(async (request: any) => request.url === "poorti/carrierConfigs"
+      ? { data: {} }
+      : original(request));
+    await expect(deleteUnusedGatewayAuth("T_PUROLATOR")).rejects.toThrow("could not be read");
+
+    expect(deletes()).toHaveLength(0);
+    apiMock.mockImplementation(original);
+  });
 });
