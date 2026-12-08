@@ -18,7 +18,8 @@
             v-model="formData.sendUrl"
             :label="translate('Unigate base URL')"
             label-placement="floating"
-            placeholder="https://unigate-uat.hotwax.io/rest/s1/unigate"
+            placeholder="https://unigate-uat.hotwax.io"
+            :helper-text="translate('Host only. /rest/s1/unigate is added automatically.')"
             required
             data-testid="unigate-send-url-input"
           />

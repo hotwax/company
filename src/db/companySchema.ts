@@ -454,6 +454,12 @@ export const companySchema = defineSchema({
     },
   }),
 
+  /** UOMs of type UT_WEIGHT_MEASURE, for the carrier configuration's weight unit. */
+  weightUoms: defineEntity({
+    primaryKey: "uomId",
+    fields: { uomId: "text", description: "text", abbreviation: "text", uomTypeEnumId: "text" },
+  }),
+
   // --- per-store aggregate used by the product-store list ---
 
   /** Per-product-store shipment-method count (bare-array aggregate endpoint). */

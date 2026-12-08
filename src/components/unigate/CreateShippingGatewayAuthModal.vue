@@ -12,9 +12,14 @@
 
   <ion-content class="ion-padding">
     <form @submit.prevent="save">
+      <ion-note v-if="inUse" color="warning" data-testid="gateway-auth-shared-note">
+        {{ translate("These credentials are in use. Saving changes every store and facility using them.") }}
+      </ion-note>
+
       <ion-list>
         <ion-item>
           <ion-select
+            interface="popover"
             v-model="formData.shippingGatewayConfigId"
             :label="translate('Gateway provider')"
             label-placement="floating"
@@ -31,47 +36,37 @@
             </ion-select-option>
           </ion-select>
         </ion-item>
+        <ion-item v-if="status.gatewayConfigs === 'error'" lines="none">
+          <ion-label color="danger" class="ion-text-wrap">{{ translate("Unable to load gateway providers.") }}</ion-label>
+        </ion-item>
 
         <ion-item>
           <ion-input
-            v-model="formData.shippingGatewayAuthId"
-            :label="translate('Auth ID / Name')"
+            :value="authId"
+            :label="translate('Auth ID')"
             label-placement="floating"
-            placeholder="e.g. FEDEX_PROD_1"
-            :disabled="isEdit"
-            required
+            :readonly="true"
             data-testid="gateway-auth-id-input"
           />
         </ion-item>
 
         <ion-item>
           <ion-input
-            v-model="formData.description"
-            :label="translate('Description')"
-            label-placement="floating"
-            placeholder="e.g. FedEx Production Account"
-            required
-            data-testid="gateway-auth-desc-input"
-          />
-        </ion-item>
-
-        <ion-item>
-          <ion-input
             v-model="formData.username"
-            :label="translate('Account username / Key')"
+            :label="translate(profile?.credential.keyLabel || 'Account username / Key')"
             label-placement="floating"
-            placeholder="e.g. l7xx..."
+            autocomplete="off"
             data-testid="gateway-auth-username-input"
           />
         </ion-item>
 
-        <ion-item>
+        <ion-item v-if="!profile">
           <ion-input
             v-model="formData.password"
             :label="translate('Account password / Secret')"
             label-placement="floating"
             :type="showPassword ? 'text' : 'password'"
-            :placeholder="isEdit ? translate('Leave blank to keep current secret') : ''"
+            autocomplete="new-password"
             data-testid="gateway-auth-password-input"
           />
           <ion-button
@@ -87,41 +82,62 @@
         <ion-item>
           <ion-input
             v-model="formData.publicKey"
-            :label="translate('Public key / Token')"
+            :label="translate(profile?.credential.secretLabel || 'Public key / Token')"
             label-placement="floating"
             :type="showPublicKey ? 'text' : 'password'"
-            :placeholder="isEdit ? translate('Leave blank to keep current token') : ''"
+            autocomplete="new-password"
             data-testid="gateway-auth-publickey-input"
           />
           <ion-button
             slot="end"
             fill="clear"
             @click="showPublicKey = !showPublicKey"
-            :title="showPublicKey ? translate('Hide token') : translate('Show token')"
+            :title="showPublicKey ? translate('Hide secret') : translate('Show secret')"
           >
             <ion-icon slot="icon-only" :icon="showPublicKey ? eyeOffOutline : eyeOutline" />
           </ion-button>
         </ion-item>
 
-        <ion-item>
-          <ion-input
+        <ion-item v-if="profile">
+          <ion-select
+            interface="popover"
             v-model="formData.baseUrl"
-            :label="translate('Gateway base URL (optional)')"
+            :label="translate('Environment')"
             label-placement="floating"
-            placeholder="https://apis.fedex.com"
-            data-testid="gateway-auth-baseurl-input"
-          />
+            data-testid="gateway-auth-environment-select"
+          >
+            <ion-select-option v-for="environment in environmentOptions" :key="environment.value" :value="environment.value">
+              {{ environment.label }}
+            </ion-select-option>
+          </ion-select>
         </ion-item>
 
-        <ion-item>
-          <ion-input
-            v-model="formData.authHeaderName"
-            :label="translate('Auth header name')"
-            label-placement="floating"
-            placeholder="Authorization"
-          />
-        </ion-item>
+        <template v-else>
+          <ion-item>
+            <ion-input
+              v-model="formData.baseUrl"
+              :label="translate('Gateway URL')"
+              label-placement="floating"
+              required
+              data-testid="gateway-auth-baseurl-input"
+            />
+          </ion-item>
+
+          <ion-item>
+            <ion-input
+              v-model="formData.authHeaderName"
+              :label="translate('Auth header name')"
+              label-placement="floating"
+              placeholder="Authorization"
+            />
+          </ion-item>
+        </template>
       </ion-list>
+
+      <ion-note v-if="isEdit">
+        {{ translate("Saved secrets are never shown. Enter them again; a secret left blank may be cleared.") }}
+      </ion-note>
+      <ion-note v-if="blocker" color="danger">{{ translate(blocker) }}</ion-note>
 
       <div class="ion-padding-top">
         <ion-button
@@ -139,7 +155,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import {
   IonButton,
   IonButtons,
@@ -148,7 +164,9 @@ import {
   IonIcon,
   IonInput,
   IonItem,
+  IonLabel,
   IonList,
+  IonNote,
   IonSelect,
   IonSelectOption,
   IonSpinner,
@@ -160,25 +178,30 @@ import { closeOutline, eyeOffOutline, eyeOutline } from "ionicons/icons";
 import { commonUtil, logger, translate } from "@common";
 import {
   createShippingGatewayAuth,
+  fetchShippingGatewayAuths,
   fetchShippingGatewayConfigs,
+  fetchUnigateRemoteConfig,
   type ShippingGatewayAuth,
   updateShippingGatewayAuth,
   useUnigate,
 } from "@/composables/useUnigate";
+import { SHIPPING_GATEWAY_PROFILES } from "@/config/shippingGateways";
+import { buildGatewayAuthId, isGatewayForCarrier } from "@/utils/shippingGateway";
 
 const props = defineProps<{
   auth?: ShippingGatewayAuth | null;
+  /** A gateway or carrier id; the matching provider is preselected. */
   defaultConfigId?: string;
+  /** Warns, while editing, that shipping settings already depend on the credential. */
+  inUse?: boolean;
 }>();
 
-const { shippingGatewayConfigs } = useUnigate();
+const { shippingGatewayConfigs, shippingGatewayAuths, tenantId, status } = useUnigate();
 
 const isEdit = computed(() => Boolean(props.auth?.shippingGatewayAuthId));
 
 const formData = reactive({
-  shippingGatewayConfigId: props.auth?.shippingGatewayConfigId || props.defaultConfigId || "FEDEX",
-  shippingGatewayAuthId: props.auth?.shippingGatewayAuthId || "",
-  description: props.auth?.description || "",
+  shippingGatewayConfigId: props.auth?.shippingGatewayConfigId || props.defaultConfigId || "",
   username: props.auth?.username || "",
   password: "",
   publicKey: "",
@@ -190,18 +213,55 @@ const showPassword = ref(false);
 const showPublicKey = ref(false);
 const isSaving = ref(false);
 
-const isValid = computed(() => {
-  return Boolean(
-    formData.shippingGatewayConfigId &&
-    formData.shippingGatewayAuthId.trim() &&
-    formData.description.trim()
-  );
+const profile = computed(() => SHIPPING_GATEWAY_PROFILES[formData.shippingGatewayConfigId]);
+
+const environmentOptions = computed(() => {
+  const environments = (profile.value?.credential.environments ?? [])
+    .map((row) => ({ value: row.value, label: translate(row.label) }));
+  const saved = props.auth?.baseUrl;
+  // A custom URL saved elsewhere stays selectable instead of being replaced silently.
+  return saved && !environments.some((row) => row.value === saved)
+    ? [...environments, { value: saved, label: saved }]
+    : environments;
 });
 
+/** Another gateway's URL or environment never carries over. */
+watch(() => formData.shippingGatewayConfigId, () => {
+  if (!isEdit.value) formData.baseUrl = "";
+});
+
+const authId = computed(() => props.auth?.shippingGatewayAuthId ||
+  (formData.shippingGatewayConfigId
+    ? buildGatewayAuthId(
+      tenantId.value,
+      formData.shippingGatewayConfigId,
+      shippingGatewayAuths.value.map((row) => row.shippingGatewayAuthId),
+    )
+    : ""));
+
+/** A new id is only safe to save once the tenant and the ids already taken are known. */
+const blocker = computed(() => {
+  if (isEdit.value) return "";
+  if (status.value.auths === "error") return "Unable to load carrier credentials.";
+  return status.value.config === "success" && !tenantId.value ? "Connect Unigate before adding credentials." : "";
+});
+
+const isValid = computed(() => Boolean(
+  (isEdit.value || (status.value.auths === "success" && tenantId.value)) &&
+  formData.shippingGatewayConfigId &&
+  authId.value &&
+  formData.baseUrl.trim() &&
+  // Saving overwrites the stored secret, so a known gateway needs both values every time.
+  (!profile.value || (formData.username.trim() && formData.publicKey.trim()))
+));
+
 onMounted(async () => {
-  await fetchShippingGatewayConfigs();
-  if (!formData.shippingGatewayConfigId && shippingGatewayConfigs.value.length > 0) {
-    formData.shippingGatewayConfigId = shippingGatewayConfigs.value[0].shippingGatewayConfigId;
+  await Promise.all([fetchShippingGatewayConfigs(), fetchShippingGatewayAuths(true), fetchUnigateRemoteConfig()]);
+  if (!isEdit.value) {
+    const match = shippingGatewayConfigs.value.find((cfg) =>
+      isGatewayForCarrier(cfg.shippingGatewayConfigId, formData.shippingGatewayConfigId));
+    // Never keep a carrier id that is not a gateway.
+    formData.shippingGatewayConfigId = match?.shippingGatewayConfigId || "";
   }
 });
 
@@ -210,32 +270,24 @@ function dismiss(saved = false) {
 }
 
 async function save() {
-  if (!isValid.value) return;
+  if (!isValid.value || isSaving.value) return;
   isSaving.value = true;
   try {
-    if (isEdit.value && props.auth?.shippingGatewayAuthId) {
-      const payload: any = {
-        description: formData.description.trim(),
-        username: formData.username.trim(),
-        baseUrl: formData.baseUrl.trim(),
-        authHeaderName: formData.authHeaderName.trim(),
-      };
-      if (formData.password.trim()) payload.password = formData.password.trim();
-      if (formData.publicKey.trim()) payload.publicKey = formData.publicKey.trim();
-
-      await updateShippingGatewayAuth(props.auth.shippingGatewayAuthId, payload);
+    const payload = {
+      shippingGatewayConfigId: formData.shippingGatewayConfigId,
+      // Not edited here; sent back so an update does not clear one saved earlier.
+      ...(props.auth?.description && { description: props.auth.description }),
+      username: formData.username.trim(),
+      ...(formData.password.trim() && { password: formData.password.trim() }),
+      ...(formData.publicKey.trim() && { publicKey: formData.publicKey.trim() }),
+      baseUrl: formData.baseUrl.trim(),
+      authHeaderName: formData.authHeaderName.trim(),
+    };
+    if (isEdit.value) {
+      await updateShippingGatewayAuth(authId.value, payload);
       commonUtil.showToast(translate("Carrier credentials updated successfully."));
     } else {
-      await createShippingGatewayAuth({
-        shippingGatewayConfigId: formData.shippingGatewayConfigId,
-        shippingGatewayAuthId: formData.shippingGatewayAuthId.trim(),
-        description: formData.description.trim(),
-        username: formData.username.trim(),
-        password: formData.password.trim(),
-        publicKey: formData.publicKey.trim(),
-        baseUrl: formData.baseUrl.trim(),
-        authHeaderName: formData.authHeaderName.trim(),
-      });
+      await createShippingGatewayAuth({ ...payload, shippingGatewayAuthId: authId.value });
       commonUtil.showToast(translate("Carrier credentials created successfully."));
     }
     dismiss(true);

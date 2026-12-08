@@ -83,12 +83,12 @@ async function mountList(
 }
 
 describe("CarrierStoreMethodList", () => {
-  it("displays the gateway ID as read-only and emits association/tracking intents", async () => {
+  it("shows no gateway setting and emits association/tracking intents", async () => {
     const wrapper = await mountList();
 
     expect(wrapper.text()).toContain("Ground");
-    expect(wrapper.text()).toContain("UNIGATE_CONFIG");
-    expect(wrapper.find("ion-input").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("UNIGATE_CONFIG");
+    expect(wrapper.text()).not.toContain("gateway");
 
     await wrapper.get("[aria-label=\"Associate Ground with Alpha Store\"]",).trigger("click");
     await wrapper.get("[aria-label=\"Require tracking for Ground\"]",).trigger("click");
@@ -105,10 +105,9 @@ describe("CarrierStoreMethodList", () => {
     });
   });
 
-  it("can request a new association without inventing gateway configuration", async () => {
+  it("can request a new association", async () => {
     const wrapper = await mountList([]);
 
-    expect(wrapper.text()).not.toContain("Shipment gateway ID");
     expect(wrapper.text()).not.toContain("Tracking required");
 
     await wrapper.get("[aria-label=\"Associate Ground with Alpha Store\"]",).trigger("click");
