@@ -61,6 +61,7 @@ describe("Unigate Modals", () => {
 
     expect(wrapper.find("[data-testid='gateway-provider-select']").exists()).toBe(true);
     expect(wrapper.find("[data-testid='gateway-auth-id-input']").exists()).toBe(true);
+    expect(wrapper.find("[data-testid='gateway-auth-baseurl-input']").exists()).toBe(true);
     expect(wrapper.find("[data-testid='gateway-auth-desc-input']").exists()).toBe(false);
     expect(wrapper.find("[data-testid='save-gateway-auth-btn']").exists()).toBe(true);
   });

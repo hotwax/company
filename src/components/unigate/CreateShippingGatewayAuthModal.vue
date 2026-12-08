@@ -106,32 +106,31 @@
             label-placement="floating"
             data-testid="gateway-auth-environment-select"
           >
-            <ion-select-option v-for="environment in environmentOptions" :key="environment.value" :value="environment.value">
-              {{ environment.label }}
+            <ion-select-option v-for="environment in profile.credential.environments" :key="environment.value" :value="environment.value">
+              {{ translate(environment.label) }}
             </ion-select-option>
           </ion-select>
         </ion-item>
 
-        <template v-else>
-          <ion-item>
-            <ion-input
-              v-model="formData.baseUrl"
-              :label="translate('Gateway URL')"
-              label-placement="floating"
-              required
-              data-testid="gateway-auth-baseurl-input"
-            />
-          </ion-item>
+        <ion-item>
+          <ion-input
+            v-model="formData.baseUrl"
+            :label="translate('API base URL')"
+            label-placement="floating"
+            type="url"
+            required
+            data-testid="gateway-auth-baseurl-input"
+          />
+        </ion-item>
 
-          <ion-item>
-            <ion-input
-              v-model="formData.authHeaderName"
-              :label="translate('Auth header name')"
-              label-placement="floating"
-              placeholder="Authorization"
-            />
-          </ion-item>
-        </template>
+        <ion-item v-if="!profile">
+          <ion-input
+            v-model="formData.authHeaderName"
+            :label="translate('Auth header name')"
+            label-placement="floating"
+            placeholder="Authorization"
+          />
+        </ion-item>
       </ion-list>
 
       <ion-note v-if="isEdit">
@@ -215,17 +214,7 @@ const isSaving = ref(false);
 
 const profile = computed(() => SHIPPING_GATEWAY_PROFILES[formData.shippingGatewayConfigId]);
 
-const environmentOptions = computed(() => {
-  const environments = (profile.value?.credential.environments ?? [])
-    .map((row) => ({ value: row.value, label: translate(row.label) }));
-  const saved = props.auth?.baseUrl;
-  // A custom URL saved elsewhere stays selectable instead of being replaced silently.
-  return saved && !environments.some((row) => row.value === saved)
-    ? [...environments, { value: saved, label: saved }]
-    : environments;
-});
-
-/** Another gateway's URL or environment never carries over. */
+/** Another gateway's API URL never carries over. */
 watch(() => formData.shippingGatewayConfigId, () => {
   if (!isEdit.value) formData.baseUrl = "";
 });
