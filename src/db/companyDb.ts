@@ -52,8 +52,10 @@ export const companyDb = defineAppDb({
   //     inventory ledgers gained resetInventoryLevel (Y = an absolute quantity, not a delta);
   //     added productStoreFacilityPurposes (the stores' pre-order and back-order parking).
   // v8: added shopifyMetafieldAdjustments (inventory events that carry only a metafield revision).
-  // v9: added weightUoms.
-  version: 9,
+  // v9: added documentTemplates (packing slip and pick list templates, fetched when opened).
+  // v10: documentTemplates gained sourceParameter (what a document type prints from).
+  // v11: added weightUoms.
+  version: 11,
   schema: mergeSchemas(commonSchema.pick([...COMPANY_SEED_TABLES]), companySchema),
 });
 

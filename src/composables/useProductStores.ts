@@ -50,6 +50,12 @@ export function useProductStoreShippingMethodsLive() {
   return { fetchShippingMethodsFor };
 }
 
+/** All cached productStoreFacility associations. */
+export function useProductStoreFacilities() {
+  const { records, hydrated } = useLiveEntity<any>(companyDb.tables.productStoreFacilities);
+  return { productStoreFacilities: records, hydrated };
+}
+
 /** How many facilities each product store is associated with, from the cached association table. */
 export function useProductStoreFacilityCounts() {
   const { records } = useLiveEntity<any>(companyDb.tables.productStoreFacilities);
@@ -372,6 +378,21 @@ export async function expireProductStoreShipmentMethod(
   return response;
 }
 
+const storeUpdateQueues = new Map<string, Promise<unknown>>();
+
+function serializeStoreUpdate<T>(productStoreId: string, task: () => Promise<T>): Promise<T> {
+  const key = String(productStoreId ?? "").trim();
+  const previous = storeUpdateQueues.get(key);
+  const run = previous ? previous.catch(() => undefined).then(task) : task();
+  const tracked = run.finally(() => {
+    if (storeUpdateQueues.get(key) === tracked) {
+      storeUpdateQueues.delete(key);
+    }
+  });
+  storeUpdateQueues.set(key, tracked);
+  return run;
+}
+
 export function useProductStoreMutations(productStoreId: string) {
   const storeId = () => encodeURIComponent(productStoreId);
   const refreshStore = () => refreshAfterMutation("productStore", { productStoreId });
@@ -383,16 +404,18 @@ export function useProductStoreMutations(productStoreId: string) {
 
   return {
     async updateStore(payload: Record<string, any>) {
-      const resp: any = await api({
-        url: `admin/productStores/${storeId()}`,
-        method: "put",
-        data: { ...payload, productStoreId },
+      return serializeStoreUpdate(productStoreId, async () => {
+        const resp: any = await api({
+          url: `admin/productStores/${storeId()}`,
+          method: "put",
+          data: { ...payload, productStoreId },
+        });
+        if(!commonUtil.hasError(resp)) {
+          await refreshStore();
+          if(isLoadedStore()) {await fetchProductStoreDetails(productStoreId);}
+        }
+        return resp;
       });
-      if(!commonUtil.hasError(resp)) {
-        await refreshStore();
-        if(isLoadedStore()) {await fetchProductStoreDetails(productStoreId);}
-      }
-      return resp;
     },
 
     /**

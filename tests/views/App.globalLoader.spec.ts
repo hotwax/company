@@ -66,6 +66,8 @@ vi.mock("@common", () => ({
     emit: (event: string, payload?: any) => { (harness.handlers[event] || []).forEach((handler) => handler(payload)); },
   },
   FastTravel: harness.stub("FastTravel"),
+  useSessionChangeAlert: () => ({ checkSession: () => {} }),
+  useAppUpdate: () => ({ startAppUpdateWatch: vi.fn() }),
   translate: (value: string) => value,
 }));
 
