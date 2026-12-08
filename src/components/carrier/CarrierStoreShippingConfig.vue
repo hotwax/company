@@ -288,7 +288,7 @@ async function confirmDeleteDefault() {
   if (props.disabled || busy.value) return;
   const alert = await alertController.create({
     header: translate("Delete store default?"),
-    message: translate("Labels will fail for facilities without custom settings. Custom settings are kept."),
+    message: translate("The carrier will be disabled for facilities without custom settings. Custom settings are kept."),
     buttons: [
       { text: translate("Cancel"), role: "cancel" },
       { text: translate("Delete"), role: "destructive", handler: () => { void removeStoreDefault(); } },
@@ -305,7 +305,7 @@ async function toggleFacility(facility: StoreFacility & { config?: ShippingCarri
     header: translate("Remove custom settings?"),
     message: storeDefault.value
       ? translate("{facility} will use the store default.", { facility: facility.facilityName })
-      : translate("There is no store default, so labels for {facility} will fail.", { facility: facility.facilityName }),
+      : translate("The carrier will be disabled for {facility}, as there is no store default.", { facility: facility.facilityName }),
     buttons: [
       { text: translate("Cancel"), role: "cancel" },
       { text: translate("Remove"), role: "destructive", handler: () => { void removeFacilityConfigs(facility); } },
