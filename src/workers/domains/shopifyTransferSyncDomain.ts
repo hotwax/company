@@ -253,6 +253,10 @@ export const shopifyTransferSyncDomain = defineSyncDomain({
   table: "shopifyTransferPending",
   label: "Shopify transfer sync",
   syncClass: "A",
+  // Each segment's read races a 45-second timer of its own (SEGMENT_TIMEOUT_MS). Stopped on a page
+  // leave, the read would never answer and the timer would record a failure and a backoff, so the
+  // pass runs to its end, as it always has.
+  stopOnLeave: false,
   intervalMs: 15_000,
   async sync(ctx, args: ShopifyTransferSyncArgs = {}, options: { force?: boolean } = {}) {
     const shopId = String(args.shopId ?? "").trim();
