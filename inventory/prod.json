@@ -13,11 +13,11 @@
     "v2.6.0",
     "v2.2.2"
   ],
-  "defaultVersion": "v2.10.1",
+  "defaultVersion": "v2.10.2",
   "configuredEnvironment": "AppEnvProd",
   "defaultSource": "Hosting manifest",
-  "checkedAt": "2026-12-09T15:00:14.258Z",
-  "deployedAt": "2026-12-09T14:58:43.298Z",
-  "release": "sites/hotwax-company/channels/live/releases/1796828323298000",
-  "fileCount": 2445
+  "checkedAt": "2026-12-09T15:06:15.578Z",
+  "deployedAt": "2026-12-09T15:06:11.414Z",
+  "release": "sites/hotwax-company/channels/live/releases/1796828771414000",
+  "fileCount": 2669
 }
