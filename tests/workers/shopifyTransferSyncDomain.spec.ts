@@ -253,6 +253,12 @@ describe("Shopify transfer sync worker domain", () => {
     expect(state.fetched.filter((call) => call.url.endsWith("pendingShipment"))).toHaveLength(1);
   });
 
+  it("runs its pass to the end after its page leaves, so its own timeout never fires on a stopped read", async () => {
+    const domain = await loadDomain();
+
+    expect(domain.stopOnLeave).toBe(false);
+  });
+
   it("rethrows an expired session untouched, so the harness re-authenticates instead of backing off", async () => {
     const expired = { errorCode: 401, errors: "Login key not valid" };
     state.failures["sob/shopify/transferSync/pendingReceipt"] = expired;
