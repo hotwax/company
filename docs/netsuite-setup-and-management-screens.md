@@ -102,7 +102,7 @@ What the current NetSuite page settings feed today:
 |---|---|---|
 | Orders pending sync | The current order push queue | Orders flow card |
 | Order sync monitoring | The current order push rules | Orders flow page |
-| Shipping methods, Payment method, Departments | Current order, deposit and return code | Mapping pages under their flows |
+| Shipping methods, Payment method, Departments | Current order, deposit and return code | The Mapping page (4.6) |
 | SFTP | NetSuite scripts that write files | Configuration |
 | Inventory variances | The store adjustment job (the reasons only) | Stock flow |
 | Product Store and subsidiary | Only the old order file feed and the transfer order file | Rework into the setup review (4.2), which sets each location's owner |
@@ -754,7 +754,7 @@ Opened by the Customer Success Manager, every day.
    in the Moqui admin screen.
 2. One counts call per step, for one store: on or off, last run, and the four counts: failed to sync, stuck, pending
    sync more than one day, and not picked. Sales order is the first; see 5.1.
-3. NetSuite lists for the mapping dropdowns, read through SuiteQL.
+3. NetSuite lists for the Mapping page's pick modal, read through SuiteQL.
 4. A list of records that failed to sync, per flow and store, with send again and resolve.
 5. Save a flow's go-live date for a store with a reason, keeping each earlier date. For Orders it writes the date
    into both rule groups, order rules and payment rules, as one change.
