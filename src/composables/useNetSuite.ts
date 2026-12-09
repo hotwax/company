@@ -187,9 +187,39 @@ export function useNetSuite(integrationTypeId?: any) {
     return resp;
   }
 
+  async function fetchNetSuiteShipMethods() {
+    const resp: any = await api({ url: "netsuite/shipMethods", method: "get" });
+    if (commonUtil.hasError(resp)) throw resp;
+    return resp.data.netSuiteShipMethods.map((shipMethod: any) => ({
+      id: shipMethod.netSuiteShipMethodId,
+      name: shipMethod.name,
+      isInactive: shipMethod.isInactive,
+    }));
+  }
+
   // -------------------------------------------------------------------------------------------
   // Prompt-driven helpers the screens bind to directly (previously useNetSuiteComposables)
   // -------------------------------------------------------------------------------------------
+
+  const saveNetSuiteId = async (mappingKey: any, netSuiteId: string, integrationMapping: any) => {
+    emitter.emit("presentLoader");
+    try {
+      if (integrationMapping?.integrationMappingId) {
+        await updateMapping(
+          { mappingKey, mappingValue: netSuiteId, integrationTypeId },
+          integrationMapping.integrationMappingId,
+        );
+      } else {
+        await addMapping({ mappingKey, mappingValue: netSuiteId, integrationTypeId });
+      }
+      commonUtil.showToast(translate("NetSuite ID updated successfully"));
+    } catch (error) {
+      const serverError = commonUtil.getErrorMessage(error);
+      logger.error(error);
+      commonUtil.showToast(`${translate("Failed to update NetSuite ID")}. ${serverError}`);
+    }
+    emitter.emit("dismissLoader");
+  };
 
   /** Prompt for a NetSuite id and create or update the mapping for `mappingKey`. */
   const editNetSuiteId = async (mappingKey: any, integrationMapping: any) => {
@@ -206,24 +236,7 @@ export function useNetSuite(integrationTypeId?: any) {
           handler: async (data: any) => {
             const netSuiteId = data?.netSuiteId?.trim();
             if (!netSuiteId) return;
-
-            emitter.emit("presentLoader");
-            try {
-              if (integrationMapping?.integrationMappingId) {
-                await updateMapping(
-                  { mappingKey, mappingValue: netSuiteId, integrationTypeId },
-                  integrationMapping.integrationMappingId,
-                );
-              } else {
-                await addMapping({ mappingKey, mappingValue: netSuiteId, integrationTypeId });
-              }
-              commonUtil.showToast(translate("NetSuite ID updated successfully"));
-            } catch (error) {
-              const serverError = commonUtil.getErrorMessage(error);
-              logger.error(error);
-              commonUtil.showToast(`${translate("Failed to update NetSuite ID")}. ${serverError}`);
-            }
-            emitter.emit("dismissLoader");
+            await saveNetSuiteId(mappingKey, netSuiteId, integrationMapping);
           },
         },
       ],
@@ -275,9 +288,9 @@ export function useNetSuite(integrationTypeId?: any) {
     mappings, valueByKey, mappingByKey, hydrated,
     // raw writes
     addMapping, updateMapping, removeMapping, updateFacilityIdentification, updateEnumCode,
-    setEnumGroupMembership, updateSftpConfig,
+    setEnumGroupMembership, updateSftpConfig, fetchNetSuiteShipMethods,
     refreshMappings,
     // prompt-driven helpers
-    editNetSuiteId, addNetSuiteId, updateNetSuiteId, removeNetSuiteId,
+    editNetSuiteId, saveNetSuiteId, addNetSuiteId, updateNetSuiteId, removeNetSuiteId,
   };
 }
