@@ -109,6 +109,16 @@ export function useNetSuite(integrationTypeId?: any) {
 
   const refreshMappings = () => resyncDomain("integrationTypeMapping");
 
+  async function fetchNetSuiteShipMethods() {
+    const resp: any = await api({ url: "netsuite/shipMethods", method: "get" });
+    if (commonUtil.hasError(resp)) throw resp;
+    return resp.data.netSuiteShipMethods.map((shipMethod: any) => ({
+      id: shipMethod.netSuiteShipMethodId,
+      name: shipMethod.name,
+      isInactive: shipMethod.isInactive,
+    }));
+  }
+
   async function addMapping(payload: any) {
     const resp: any = await api({ url: "admin/integrationTypeMappings", method: "post", data: payload });
     if (commonUtil.hasError(resp)) throw resp;
@@ -187,20 +197,6 @@ export function useNetSuite(integrationTypeId?: any) {
     return resp;
   }
 
-  async function fetchNetSuiteShipMethods() {
-    const resp: any = await api({ url: "netsuite/shipMethods", method: "get" });
-    if (commonUtil.hasError(resp)) throw resp;
-    return resp.data.netSuiteShipMethods.map((shipMethod: any) => ({
-      id: shipMethod.netSuiteShipMethodId,
-      name: shipMethod.name,
-      isInactive: shipMethod.isInactive,
-    }));
-  }
-
-  // -------------------------------------------------------------------------------------------
-  // Prompt-driven helpers the screens bind to directly (previously useNetSuiteComposables)
-  // -------------------------------------------------------------------------------------------
-
   const saveNetSuiteId = async (mappingKey: any, netSuiteId: string, integrationMapping: any) => {
     emitter.emit("presentLoader");
     try {
@@ -220,6 +216,10 @@ export function useNetSuite(integrationTypeId?: any) {
     }
     emitter.emit("dismissLoader");
   };
+
+  // -------------------------------------------------------------------------------------------
+  // Prompt-driven helpers the screens bind to directly (previously useNetSuiteComposables)
+  // -------------------------------------------------------------------------------------------
 
   /** Prompt for a NetSuite id and create or update the mapping for `mappingKey`. */
   const editNetSuiteId = async (mappingKey: any, integrationMapping: any) => {
@@ -285,10 +285,10 @@ export function useNetSuite(integrationTypeId?: any) {
 
   return {
     // reads
-    mappings, valueByKey, mappingByKey, hydrated,
+    mappings, valueByKey, mappingByKey, hydrated, fetchNetSuiteShipMethods,
     // raw writes
     addMapping, updateMapping, removeMapping, updateFacilityIdentification, updateEnumCode,
-    setEnumGroupMembership, updateSftpConfig, fetchNetSuiteShipMethods,
+    setEnumGroupMembership, updateSftpConfig,
     refreshMappings,
     // prompt-driven helpers
     editNetSuiteId, saveNetSuiteId, addNetSuiteId, updateNetSuiteId, removeNetSuiteId,

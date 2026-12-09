@@ -14,11 +14,21 @@
   </ion-header>
 
   <ion-content>
+    <ion-item v-if="bannerMessage" class="context-banner" :color="bannerColor" lines="none" role="status">
+      <ion-label class="ion-text-wrap">
+        <strong v-if="bannerTitle">{{ bannerTitle }}</strong>
+        <p>{{ bannerMessage }}</p>
+      </ion-label>
+    </ion-item>
+
     <ion-list v-if="filteredRecords.length">
       <ion-radio-group :value="pickedId" @ion-change="pickedId = $event.detail.value">
         <ion-item v-for="record in filteredRecords" :key="record.id">
           <ion-radio :value="record.id">
-            <ion-label>{{ record.name }} ({{ record.id }})</ion-label>
+            <ion-label>
+              {{ record.name }}
+              <p>{{ record.id }}</p>
+            </ion-label>
           </ion-radio>
         </ion-item>
       </ion-radio-group>
@@ -60,7 +70,10 @@ const props = defineProps({
   searchPlaceholder: {
     type: String,
     required: true
-  }
+  },
+  bannerTitle: { type: String, default: "" },
+  bannerMessage: { type: String, default: "" },
+  bannerColor: { type: String, default: "medium" },
 });
 
 const queryString = ref("");
@@ -89,5 +102,9 @@ const savePickedId = () => {
 <style scoped>
 ion-content {
   --padding-bottom: 80px;
+}
+
+.context-banner {
+  margin: var(--spacer-sm);
 }
 </style>
