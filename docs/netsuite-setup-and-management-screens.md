@@ -605,7 +605,7 @@ The number is the row in matched-value-kinds.md. "Pick" means the pick modal of 
 | # | Kind | Rows | Match | How it is set |
 |---|---|---|---|---|
 | 1 | Shipping methods | Each OMS shipping method | NetSuite ship method | Pick. Today's Shipment methods page already has this layout |
-| 2 | Payment methods | Each OMS payment method type | NetSuite payment method | Pick. Today's Payment methods page already has this layout |
+| 2 | Payment methods | Each OMS payment method type, with its company payment method | NetSuite payment method | Pick. The pick saves on the company payment method, where the Orders flow reads it. Today's Payment methods page has the layout but saves elsewhere |
 | 3 | Line tags | Each OMS shipping method, and one row "Fulfilled by Shopify" | The client's line tag field | Pick when the field is a list, else type |
 | 4 | Return item statuses | Each return item status, such as good or damaged | NetSuite inventory status | Pick |
 | 5 | Damage locations | Each return reason | NetSuite location | Pick |
@@ -732,6 +732,8 @@ hotwax/mantle-netsuite-connector#891.
 - No existing pattern: marking a value that has no match on purpose. Example: a payment type paid
   on the order as a line has no NetSuite payment method on purpose (story rules). Today such a row
   stays unmatched and counts as "Missing".
+- A payment type with no company payment method has nowhere to save its match, and no page or tool
+  makes one today.
 - Where kind 24, Store return settings, is set, since this page has no store choice.
 - Where the reason is asked when a match changes after go-live (story step 13). This outline does
   not cover step 13.
