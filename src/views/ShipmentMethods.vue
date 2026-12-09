@@ -60,7 +60,7 @@
         
         <template v-if="updatedNetSuiteIds[shipmentMethod.shipmentMethodTypeId]">
           <div class="ion-text-center">
-            <ion-chip outline @click="editNetSuiteId(shipmentMethod.shipmentMethodTypeId, updatedNetSuiteIds[shipmentMethod.shipmentMethodTypeId])">
+            <ion-chip outline @click="pickNetSuiteId(shipmentMethod.shipmentMethodTypeId, getShipmentMethodDesc(shipmentMethod.shipmentMethodTypeId), updatedNetSuiteIds[shipmentMethod.shipmentMethodTypeId])">
               <ion-label>{{ updatedNetSuiteIds[shipmentMethod.shipmentMethodTypeId].mappingValue }}</ion-label>
               <ion-icon :icon="closeCircleOutline" @click.stop="removeNetSuiteId(updatedNetSuiteIds[shipmentMethod.shipmentMethodTypeId].integrationMappingId)" />
             </ion-chip>
@@ -70,7 +70,7 @@
           </div>
         </template>
         <template v-else>
-          <ion-button size="small" fill="outline" @click="editNetSuiteId(shipmentMethod.shipmentMethodTypeId, '')">
+          <ion-button size="small" fill="outline" @click="pickNetSuiteId(shipmentMethod.shipmentMethodTypeId, getShipmentMethodDesc(shipmentMethod.shipmentMethodTypeId), '')">
             <ion-icon :icon="addOutline"/>
             <ion-label>{{ translate("NetSuite ID") }}</ion-label>
           </ion-button>
@@ -86,11 +86,12 @@
 </template>
 
 <script setup lang="ts">
-import { IonButton, IonBackButton, IonChip, IonContent, IonHeader, IonIcon, IonItem, IonLabel, IonPage, IonSkeletonText, IonText, IonTitle, IonToolbar, onIonViewWillEnter } from "@ionic/vue";
+import { IonButton, IonBackButton, IonChip, IonContent, IonHeader, IonIcon, IonItem, IonLabel, IonPage, IonSkeletonText, IonText, IonTitle, IonToolbar, modalController, onIonViewWillEnter } from "@ionic/vue";
 import { addOutline, airplaneOutline, closeCircleOutline, informationCircleOutline, shieldCheckmarkOutline } from 'ionicons/icons'
-import { translate } from '@common'
-import { computed } from "vue";
+import { emitter, logger, translate } from '@common'
+import { computed, ref } from "vue";
 import { useNetSuite } from "@/composables/useNetSuite";
+import SelectNetSuiteRecordModal from "@/components/netsuite/SelectNetSuiteRecordModal.vue";
 import { useShipmentMethodTypes } from "@/composables/useSeed";
 import { useNetSuiteProductStore, useProductStoreShippingMethods } from "@/composables/useProductStores";
 import { useShopifyCarrierShipments } from "@/composables/useShopify";
@@ -98,8 +99,8 @@ import { useShopifyCarrierShipments } from "@/composables/useShopify";
 import { useRouter } from "vue-router";
 
 const router = useRouter();
-const shipmentMethodTypeId = JSON.parse(import.meta.env.VITE_NETSUITE_INTEGRATION_TYPE_MAPPING)?.SHIPPING_METHOD_TYPE_ID
-const { mappings: integrationTypeMappings, editNetSuiteId, removeNetSuiteId } = useNetSuite(shipmentMethodTypeId);
+const shipMethodIntegrationTypeId = JSON.parse(import.meta.env.VITE_NETSUITE_INTEGRATION_TYPE_MAPPING)?.SHIPPING_METHOD_TYPE_ID
+const { mappings: integrationTypeMappings, editNetSuiteId, saveNetSuiteId, removeNetSuiteId, fetchNetSuiteShipMethods } = useNetSuite(shipMethodIntegrationTypeId);
 
 // Every read is cached. Resolve the NetSuite-linked ProductStore reactively: on a cold cache its ID
 // lands after setup, and the all-store shipment-method cache must then reveal only that partition.
@@ -130,6 +131,45 @@ const updatedNetSuiteIds = computed(() => {
     return shipmentMethodNetSuiteId;
   }, {} as any);
 });
+
+const isLoadingNetSuiteShipMethods = ref(false);
+
+async function pickNetSuiteId(shipmentMethodTypeId: string, shipmentMethodDescription: string, integrationMapping: any) {
+  if (isLoadingNetSuiteShipMethods.value) return;
+  isLoadingNetSuiteShipMethods.value = true;
+  emitter.emit("presentLoader");
+  let netSuiteShipMethods;
+  try {
+    netSuiteShipMethods = await fetchNetSuiteShipMethods();
+  } catch (error) {
+    logger.error(error);
+    emitter.emit("dismissLoader");
+    isLoadingNetSuiteShipMethods.value = false;
+    await editNetSuiteId(shipmentMethodTypeId, integrationMapping);
+    return;
+  }
+  emitter.emit("dismissLoader");
+  isLoadingNetSuiteShipMethods.value = false;
+
+  const pickModal = await modalController.create({
+    component: SelectNetSuiteRecordModal,
+    componentProps: {
+      records: netSuiteShipMethods,
+      currentId: integrationMapping?.mappingValue ?? "",
+      title: translate("Select NetSuite shipment method"),
+      searchPlaceholder: translate("Search NetSuite shipment methods"),
+      bannerTitle: translate("Shipment method"),
+      bannerMessage: shipmentMethodDescription
+    }
+  });
+  await pickModal.present();
+
+  const { data } = await pickModal.onDidDismiss();
+  const pickedId = data?.value?.netSuiteId;
+  if (pickedId) {
+    await saveNetSuiteId(shipmentMethodTypeId, pickedId, integrationMapping);
+  }
+}
 
 function addMoreShipmentMethods() {
   if (netSuiteProductStore.value?.productStoreId) {
