@@ -6,8 +6,59 @@
   "action": "default",
   "version": "v2.10.2",
   "actor": "dt2patel",
-  "status": "running",
+  "status": "completed",
   "createdAt": "2026-12-09T15:01:17.517Z",
-  "steps": [],
-  "runUrl": "https://github.com/hotwax/company/actions/runs/48330873378"
+  "steps": [
+    {
+      "message": "Checking out v2.10.2 as Default",
+      "at": "2026-12-09T15:01:25.185Z"
+    },
+    {
+      "message": "Installing pinned dependencies for v2.10.2",
+      "at": "2026-12-09T15:01:27.581Z"
+    },
+    {
+      "message": "Building v2.10.2 Default",
+      "at": "2026-12-09T15:01:32.685Z"
+    },
+    {
+      "message": "Uploading 332 built files",
+      "at": "2026-12-09T15:02:18.106Z"
+    },
+    {
+      "message": "Publishing verified Firebase deployment",
+      "at": "2026-12-09T15:06:11.460Z"
+    }
+  ],
+  "runUrl": "https://github.com/hotwax/company/actions/runs/48330873378",
+  "deployment": {
+    "release": "sites/hotwax-company/channels/live/releases/1796828771414000",
+    "version": "sites/hotwax-company/versions/96583959298cf806",
+    "previousVersion": "sites/hotwax-company/versions/52e0e9bba603da6c",
+    "files": 2669
+  },
+  "hosting": {
+    "available": true,
+    "target": {
+      "project": "digital-commerce-71eb8",
+      "site": "hotwax-company",
+      "environment": "prod",
+      "origin": "https://hotwax-company.web.app"
+    },
+    "versions": [
+      "v2.10.2",
+      "v2.10.1",
+      "v2.9.0",
+      "v2.6.0",
+      "v2.2.2"
+    ],
+    "defaultVersion": "v2.10.2",
+    "configuredEnvironment": "AppEnvProd",
+    "defaultSource": "Hosting manifest",
+    "checkedAt": "2026-12-09T15:06:15.578Z",
+    "deployedAt": "2026-12-09T15:06:11.414Z",
+    "release": "sites/hotwax-company/channels/live/releases/1796828771414000",
+    "fileCount": 2669
+  },
+  "finishedAt": "2026-12-09T15:06:17.919Z"
 }
