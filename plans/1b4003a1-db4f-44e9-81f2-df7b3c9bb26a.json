@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "id": "1b4003a1-db4f-44e9-81f2-df7b3c9bb26a",
+  "repo": "hotwax/company",
+  "actor": "dt2patel",
+  "toolsSha": "031dfb30293ba307ec64b327dee26077a56fddf7",
+  "action": "publish",
+  "environment": "prod",
+  "version": "v2.10.2",
+  "targetDefault": null,
+  "build": [
+    "v2.10.2"
+  ],
+  "added": [
+    "v2.10.2"
+  ],
+  "replaced": [],
+  "removed": [],
+  "retained": [
+    "v2.10.1",
+    "v2.9.0",
+    "v2.6.0",
+    "v2.2.2",
+    "v2.10.2"
+  ],
+  "previousDefault": "v2.10.1",
+  "nextDefault": "v2.10.1",
+  "rootChanges": false,
+  "confirmation": "PUBLISH TO PRODUCTION",
+  "app": {
+    "id": "company",
+    "repo": "hotwax/company",
+    "name": "company"
+  },
+  "target": {
+    "project": "digital-commerce-71eb8",
+    "site": "hotwax-company",
+    "environment": "prod",
+    "origin": "https://hotwax-company.web.app"
+  },
+  "baseFingerprint": "2503499bb065c3be3c5c28513c9e721ced0c2a06d0535a67996b340e59930a32",
+  "baseRelease": "sites/hotwax-company/channels/live/releases/1793713916880000",
+  "sources": [
+    {
+      "version": "v2.10.2",
+      "appCommit": "9f909396d4946c6e4881575c95eb9d3ad2131ca1",
+      "frameworkCommit": "2d81ce390bc5d45bf926fcea3a4ff5acbdd1254e",
+      "frameworkPin": "v1.13.3",
+      "appId": "COMPANY",
+      "config": {
+        "appId": "COMPANY",
+        "environmentTypeId": "AppEnvDev",
+        "buildVersion": ""
+      }
+    }
+  ],
+  "sourceCommits": [
+    {
+      "version": "v2.10.2",
+      "appCommit": "9f909396d4946c6e4881575c95eb9d3ad2131ca1",
+      "frameworkCommit": "2d81ce390bc5d45bf926fcea3a4ff5acbdd1254e",
+      "frameworkPin": "v1.13.3",
+      "appId": "COMPANY"
+    }
+  ],
+  "createdAt": "2026-12-09T14:52:52.614Z",
+  "expiresAt": "2026-12-09T15:52:52.614Z",
+  "writable": true,
+  "warnings": []
+}
