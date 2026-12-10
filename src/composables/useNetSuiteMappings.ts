@@ -103,6 +103,8 @@ async function omsRowsOf(rowSet: MappingRowSet): Promise<OmsRow[]> {
       }));
     case "serviceProducts":
       return serviceProductRows();
+    case "paymentMethodTypes":
+      return (await allNodes("paymentMethodTypes", "paymentMethodTypeId description")).map(row => idAndName(row.paymentMethodTypeId, row.description));
     case "savedMappings":
       return [];
   }
@@ -151,6 +153,10 @@ async function storedEntriesOf(column: MappingColumn, kind: MappingKind | undefi
   }
   if(column.storedAs === "taxAuthorityNexus") {
     return (await allNodes("taxAuthorities", "taxAuthGeoId taxAuthPartyId externalId")).map(row => ({ key: `${row.taxAuthGeoId}::${row.taxAuthPartyId}`, value: row.externalId ?? "" }));
+  }
+  if(column.storedAs === "companyPaymentMethod") {
+    const rows = await allNodes("companyPaymentMethods", "paymentMethodTypeId externalId");
+    return rows.filter(row => row.externalId).map(row => ({ key: row.paymentMethodTypeId, value: row.externalId }));
   }
   if(column.storedAs === "productItem") {
     const identifications = (await Promise.all(chunksOf(rowIds, PRODUCT_CHUNK).map(chunk =>

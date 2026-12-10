@@ -1,4 +1,4 @@
-export type NetSuiteListName = "shipMethods" | "inventoryStatuses" | "items" | "taxCodes" | "priceLevels" | "departments" | "locations";
+export type NetSuiteListName = "shipMethods" | "inventoryStatuses" | "items" | "taxCodes" | "priceLevels" | "departments" | "locations" | "paymentMethods";
 
 export interface NetSuiteRecord {
   id: string;
@@ -13,7 +13,8 @@ export const NETSUITE_LISTS: Record<NetSuiteListName, { url: string; listKey: st
   taxCodes: { url: "netsuite/taxCodes", listKey: "netSuiteTaxCodes", idKey: "netSuiteId" },
   priceLevels: { url: "netsuite/priceLevels", listKey: "netSuitePriceLevels", idKey: "netSuiteId" },
   departments: { url: "netsuite/departments", listKey: "netSuiteDepartments", idKey: "netSuiteId" },
-  locations: { url: "netsuite/locations", listKey: "netSuiteLocations", idKey: "netSuiteId" }
+  locations: { url: "netsuite/locations", listKey: "netSuiteLocations", idKey: "netSuiteId" },
+  paymentMethods: { url: "netsuite/paymentMethods", listKey: "netSuitePaymentMethods", idKey: "netSuitePaymentMethodId" }
 };
 
 export const NETSUITE_LIST_LABELS: Record<NetSuiteListName, string> = {
@@ -23,7 +24,8 @@ export const NETSUITE_LIST_LABELS: Record<NetSuiteListName, string> = {
   taxCodes: "NetSuite tax code",
   priceLevels: "NetSuite price level",
   departments: "NetSuite department",
-  locations: "NetSuite location"
+  locations: "NetSuite location",
+  paymentMethods: "NetSuite payment method"
 };
 
 export type ValueSetter =
@@ -33,7 +35,7 @@ export type ValueSetter =
   | { type: "carrier" }
   | { type: "checkbox" };
 
-export type StoredAs = "mappingRows" | "shopSetting" | "warehouseGroup" | "promotionItem" | "taxRateCode" | "taxAuthorityNexus" | "productItem" | { facilityIdentification: string };
+export type StoredAs = "mappingRows" | "shopSetting" | "warehouseGroup" | "promotionItem" | "taxRateCode" | "taxAuthorityNexus" | "productItem" | "companyPaymentMethod" | { facilityIdentification: string };
 
 export type RowSource =
   | "shipmentMethodTypes"
@@ -48,7 +50,8 @@ export type RowSource =
   | "promotions"
   | "taxRates"
   | "taxAuthorities"
-  | "serviceProducts";
+  | "serviceProducts"
+  | "paymentMethodTypes";
 
 export interface MappingColumn {
   kindId: string;
@@ -144,6 +147,15 @@ export const MAPPING_GROUPS: MappingGroup[] = [
     searchPlaceholder: "Search shipping methods",
     columns: [{ kindId: "SHIP_METHOD", field: "NetSuite ship method", setter: pick("shipMethods"), storedAs: "mappingRows" }],
     rowSets: [{ source: "shipmentMethodTypes", kindIds: ["SHIP_METHOD"] }]
+  },
+  {
+    groupId: "payment-methods",
+    title: "Payment methods",
+    intro: "Map payment methods with NetSuite",
+    detail: "The payment method of each deposit and refund. It is kept on the company payment method of the type.",
+    searchPlaceholder: "Search payment methods",
+    columns: [{ kindId: "PAYMENT_METHOD", field: "NetSuite payment method", setter: pick("paymentMethods"), storedAs: "companyPaymentMethod" }],
+    rowSets: [{ source: "paymentMethodTypes", kindIds: ["PAYMENT_METHOD"] }]
   },
   {
     groupId: "line-tags",
