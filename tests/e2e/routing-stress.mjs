@@ -94,7 +94,7 @@ const STATIC_ROUTES = [
   "/shopify",
   "/klaviyo",
   "/netsuite",
-  "/netsuite/shipment-methods",
+  "/netsuite/mappings/shipping-methods",
   "/netsuite/inventory-variances",
   "/netsuite/mappings/payment-methods",
   "/netsuite/sales-channel",

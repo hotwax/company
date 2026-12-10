@@ -1,6 +1,5 @@
 import { computed } from "vue";
 import { isEffectiveNow } from "@common/db";
-import { alertController } from "@ionic/vue";
 import { api, commonUtil, emitter, logger, useLiveEntity } from "@common";
 import { companyDb } from "@/db/companyDb";
 import { translate } from "@/i18n";
@@ -99,16 +98,6 @@ export function useNetSuite(integrationTypeId?: any) {
 
   const refreshMappings = () => resyncDomain("integrationTypeMapping");
 
-  async function fetchNetSuiteShipMethods() {
-    const resp: any = await api({ url: "netsuite/shipMethods", method: "get" });
-    if (commonUtil.hasError(resp)) throw resp;
-    return resp.data.netSuiteShipMethods.map((shipMethod: any) => ({
-      id: shipMethod.netSuiteShipMethodId,
-      name: shipMethod.name,
-      isInactive: shipMethod.isInactive,
-    }));
-  }
-
   async function addMapping(payload: any) {
     const resp: any = await api({ url: "admin/integrationTypeMappings", method: "post", data: payload });
     if (commonUtil.hasError(resp)) throw resp;
@@ -126,63 +115,6 @@ export function useNetSuite(integrationTypeId?: any) {
     await refreshMappings();
     return resp;
   }
-
-  async function removeMapping(integrationMappingId: any) {
-    const resp: any = await api({
-      url: `admin/integrationTypeMappings/${integrationMappingId}`,
-      method: "delete",
-    });
-    if (commonUtil.hasError(resp)) throw resp;
-    await refreshMappings();
-    return resp;
-  }
-
-  const saveNetSuiteId = async (mappingKey: any, netSuiteId: string, integrationMapping: any) => {
-    emitter.emit("presentLoader");
-    try {
-      if (integrationMapping?.integrationMappingId) {
-        await updateMapping(
-          { mappingKey, mappingValue: netSuiteId, integrationTypeId },
-          integrationMapping.integrationMappingId,
-        );
-      } else {
-        await addMapping({ mappingKey, mappingValue: netSuiteId, integrationTypeId });
-      }
-      commonUtil.showToast(translate("NetSuite ID updated successfully"));
-    } catch (error) {
-      const serverError = commonUtil.getErrorMessage(error);
-      logger.error(error);
-      commonUtil.showToast(`${translate("Failed to update NetSuite ID")}. ${serverError}`);
-    }
-    emitter.emit("dismissLoader");
-  };
-
-  // -------------------------------------------------------------------------------------------
-  // Prompt-driven helpers the screens bind to directly (previously useNetSuiteComposables)
-  // -------------------------------------------------------------------------------------------
-
-  /** Prompt for a NetSuite id and create or update the mapping for `mappingKey`. */
-  const editNetSuiteId = async (mappingKey: any, integrationMapping: any) => {
-    const alert = await alertController.create({
-      header: translate("Add NetSuite ID"),
-      inputs: [{
-        name: "netSuiteId",
-        value: integrationMapping?.integrationMappingId ? integrationMapping.mappingValue : "",
-      }],
-      buttons: [
-        { text: translate("Cancel"), role: "cancel" },
-        {
-          text: translate("Apply"),
-          handler: async (data: any) => {
-            const netSuiteId = data?.netSuiteId?.trim();
-            if (!netSuiteId) return;
-            await saveNetSuiteId(mappingKey, netSuiteId, integrationMapping);
-          },
-        },
-      ],
-    });
-    await alert.present();
-  };
 
   const addNetSuiteId = async (payload: any) => {
     emitter.emit("presentLoader");
@@ -210,26 +142,13 @@ export function useNetSuite(integrationTypeId?: any) {
     emitter.emit("dismissLoader");
   };
 
-  const removeNetSuiteId = async (integrationMappingId: any) => {
-    emitter.emit("presentLoader");
-    try {
-      await removeMapping(integrationMappingId);
-      commonUtil.showToast(translate("NetSuite ID removed successfully"));
-    } catch (error) {
-      const serverError = commonUtil.getErrorMessage(error);
-      logger.error(error);
-      commonUtil.showToast(`${translate("Failed to remove NetSuite ID")}. ${serverError}`);
-    }
-    emitter.emit("dismissLoader");
-  };
-
   return {
     // reads
-    mappings, valueByKey, mappingByKey, hydrated, fetchNetSuiteShipMethods,
+    mappings, valueByKey, mappingByKey, hydrated,
     // raw writes
-    addMapping, updateMapping, removeMapping,
+    addMapping, updateMapping,
     refreshMappings,
     // prompt-driven helpers
-    editNetSuiteId, saveNetSuiteId, addNetSuiteId, updateNetSuiteId, removeNetSuiteId,
+    addNetSuiteId, updateNetSuiteId,
   };
 }

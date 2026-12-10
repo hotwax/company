@@ -81,7 +81,7 @@ function dismissLoader() {
  * it, leaving the main content out of the accessibility tree. This app hits that whenever a save
  * shows the global loader on top of an alert or modal and closes both together:
  *   - an alert button handler presenting/dismissing the loader (Ionic awaits the handler, then
- *     dismisses the alert while the loader is still leaving), e.g. useNetSuite.editNetSuiteId;
+ *     dismisses the alert while the loader is still leaving);
  *   - a modal closed inside the loader's try/finally, e.g. ShopifyShipmentMethods
  *     createShipmentMethod.
  * After every overlay dismissal, once no overlay is still presented, clear the stale attribute.

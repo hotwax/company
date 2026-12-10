@@ -600,7 +600,7 @@ How the parts work together:
    records. The current mapping is selected. The banner names the OMS value, such as "Standard".
 4. After the pick, the reason box opens. Save does nothing until a reason is typed.
 5. When the field takes free text, the type box opens instead. It asks the value and the reason.
-6. When NetSuite does not answer, the type box opens, as the Shipment methods page does today.
+6. When NetSuite does not answer, the type box opens.
 7. A remove, or a checkbox change, opens the reason box too. Cancel leaves the row as it was.
 8. Save sends one mapping to the connector, which keeps it where the sync reads it (story step 5).
    The page reads the kind again. The row moves below the unmapped rows.
@@ -614,7 +614,7 @@ means the pick modal of NetSuite records. "Type" means the type box.
 
 | # | Kind | Kind id | Rows | Mapping | How it is set |
 |---|---|---|---|---|---|
-| 1 | Shipping methods | `SHIP_METHOD` | Each OMS shipping method | NetSuite ship method | Pick. Today's Shipment methods page already has this layout and modal |
+| 1 | Shipping methods | `SHIP_METHOD` | Each OMS shipping method | NetSuite ship method | Pick |
 | 2 | Payment methods | `PAYMENT_METHOD` | Each OMS payment method type, with its company payment method | NetSuite payment method | Pick. The mapping is kept on the company payment method, where the Orders flow reads it |
 | 3 | Line tags | `LINE_TAG_METHOD`, `LINE_TAG_SHOPIFY` | Each OMS shipping method, and one row "Fulfilled by Shopify" | The client's line tag | Type. No NetSuite list is read for tags |
 | 4 | Return item statuses | `INVENTORY_STATUS` | Each return item status: available, returned, not returned | NetSuite inventory status | Pick |

@@ -375,7 +375,7 @@ function openMappings() {
 }
 
 function openShipmentMethod() {
-  router.push("/netsuite/shipment-methods")
+  router.push("/netsuite/mappings/shipping-methods")
 }
 
 function openPaymentMethods() {
