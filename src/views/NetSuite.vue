@@ -58,6 +58,9 @@
           <ion-item detail class="item-box" lines="none" button @click="openProductStoreModal()">
             <ion-label>{{ translate("Product Store") }}</ion-label>
           </ion-item>
+          <ion-item detail class="item-box" lines="none" button @click="openMappings()">
+            <ion-label>{{ translate("NetSuite mappings") }}</ion-label>
+          </ion-item>
         </section>
       </div>
       
@@ -349,6 +352,10 @@ onIonViewDidLeave(() => { void deactivateSyncDomains(SYNC_OWNER); });
 function openSyncMonitor() {
   if (!netSuiteProductStore.value?.productStoreId) return;
   router.push("/netsuite/sync-monitor")
+}
+
+function openMappings() {
+  router.push("/netsuite/mappings")
 }
 
 function openShipmentMethod() {
