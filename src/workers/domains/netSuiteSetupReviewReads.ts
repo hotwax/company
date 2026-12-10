@@ -9,8 +9,6 @@ const KEY_CHUNK_SIZE = 50;
 
 const AUDIT_ENTITY_NAMES = {
   facility: "org.apache.ofbiz.product.facility.Facility",
-  facilityParty: "org.apache.ofbiz.product.facility.FacilityParty",
-  facilityIdentification: "co.hotwax.facility.FacilityIdentification",
   partyRole: "org.apache.ofbiz.party.party.PartyRole",
   partyGroup: "org.apache.ofbiz.party.party.PartyGroup",
   partyRelationship: "org.apache.ofbiz.party.party.PartyRelationship",
@@ -25,13 +23,10 @@ export interface LastChange {
 interface AuditSource {
   entityName: string;
   keyField: "pkPrimaryValue" | "pkSecondaryValue";
+  fieldNames?: string[];
 }
 
-export const FACILITY_AUDIT_SOURCES: AuditSource[] = [{ entityName: AUDIT_ENTITY_NAMES.facility, keyField: "pkPrimaryValue" }];
-export const FACILITY_MAPPING_AUDIT_SOURCES: AuditSource[] = [
-  { entityName: AUDIT_ENTITY_NAMES.facilityIdentification, keyField: "pkPrimaryValue" },
-  { entityName: AUDIT_ENTITY_NAMES.facilityParty, keyField: "pkPrimaryValue" },
-];
+export const FACILITY_AUDIT_SOURCES: AuditSource[] = [{ entityName: AUDIT_ENTITY_NAMES.facility, keyField: "pkPrimaryValue", fieldNames: ["externalId", "ownerPartyId"] }];
 export const ORGANIZATION_AUDIT_SOURCES: AuditSource[] = [
   { entityName: AUDIT_ENTITY_NAMES.partyRole, keyField: "pkPrimaryValue" },
   { entityName: AUDIT_ENTITY_NAMES.partyGroup, keyField: "pkPrimaryValue" },
@@ -109,7 +104,7 @@ export async function readLastChanges(ctx: SyncContext, sources: AuditSource[], 
       `${source.keyField} changedByUserId changedDate changeReason`,
       source.keyField,
       keys,
-      `changedEntityName:${searchValue(source.entityName)}`,
+      `changedEntityName:${searchValue(source.entityName)}${source.fieldNames ? ` changedFieldName:${inList(source.fieldNames)}` : ""}`,
     );
     for (const auditRow of auditRows) {
       const changedDate = Date.parse(auditRow.changedDate);
@@ -133,6 +128,3 @@ export const liveRows = <Row extends { fromDate?: string | null; thruDate?: stri
   const now = Date.now();
   return rows.filter((row) => isInForce(row, now));
 };
-
-export const newestFirst = <Row extends { fromDate?: string | null }>(rows: Row[]) =>
-  [...rows].sort((first, second) => Date.parse(second.fromDate ?? "") - Date.parse(first.fromDate ?? ""));

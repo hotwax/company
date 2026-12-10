@@ -737,7 +737,6 @@ export const companySchema = defineSchema({
       ownerPartyId: "text",
       facilityTypeId: "text",
       facilityType: "structured",
-      isChecked: "text",
       targetOwnerPartyId: "text",
       changes: "structured",
       refusals: "structured",
@@ -766,18 +765,6 @@ export const companySchema = defineSchema({
       partyId: "text",
       externalId: "text",
       groupName: "text",
-    },
-  }),
-
-  netSuiteReviewDepartmentMappings: defineEntity({
-    primaryKey: "facilityId",
-    fields: {
-      facilityId: "text",
-      departmentPartyId: "text",
-      departmentExternalId: "text",
-      departmentName: "text",
-      returnDepartmentId: "text",
-      lastChange: "structured",
     },
   }),
 
@@ -817,8 +804,6 @@ export const companySchema = defineSchema({
       isInactive: "text",
       sequence: "count",
       organizationPartyIds: "structured",
-      parentPartyId: "text",
-      roleTypeIds: "structured",
       changes: "structured",
       refusals: "structured",
       groupName: "text",

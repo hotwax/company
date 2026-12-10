@@ -11,7 +11,7 @@ import { readableError, useNetSuiteConnection, useNetSuiteSubsidiaries } from "@
 import { isPhysicalFacility } from "@/utils/netSuiteMappings";
 
 const SUBSIDIARY_REFUSALS_FIXED_BY_HAND = ["MORE_THAN_ONE_ORGANIZATION", "ELIMINATION_HAS_ORGANIZATION"];
-const DEPARTMENT_REFUSALS_FIXED_BY_HAND = ["MORE_THAN_ONE_ORGANIZATION", "COMPANY_NOT_SET_UP"];
+const DEPARTMENT_REFUSALS_NEEDING_ACTION_FIRST = ["MORE_THAN_ONE_ORGANIZATION", "COMPANY_NOT_SET_UP"];
 
 const ROLE_NAMES: Record<string, string> = {
   INTERNAL_ORGANIZATIO: "Internal Organization",
@@ -37,7 +37,7 @@ interface CheckedRow {
 const byNumericId = (field: string) => (first: any, second: any) => Number(first[field]) - Number(second[field]);
 export const bySequence = (first: any, second: any) => first.sequence - second.sequence;
 const hasRefusal = (row: CheckedRow, reasons: string[]) => row.refusals.some((refusal) => reasons.includes(refusal.reason));
-const waitsForParent = (row: CheckedRow) => row.refusals.length > 0 && row.refusals.every((refusal) => refusal.reason === "PARENT_NOT_SET_UP");
+export const waitsForParent = (row: CheckedRow) => row.refusals.length > 0 && row.refusals.every((refusal) => refusal.reason === "PARENT_NOT_SET_UP");
 const isSaveable = (row: CheckedRow) => row.changes.length > 0 || waitsForParent(row);
 const sameName = (first?: string, second?: string) => (first ?? "").trim().toLowerCase() === (second ?? "").trim().toLowerCase();
 
@@ -67,7 +67,6 @@ export function useReviewText() {
   function describeChange(change: any): string {
     switch (change.change) {
       case "CREATE_ORGANIZATION":
-      case "CREATE_DEPARTMENT_ORGANIZATION":
         return translate("Organization: none → new organization {name}", { name: change.toValue ?? "" });
       case "ADD_ROLE":
         return translate("Role: add {role}", { role: roleName(change.roleTypeId) });
@@ -85,12 +84,6 @@ export function useReviewText() {
         return translate("NetSuite ID: {from} → {to}", { from: change.fromValue ?? none(), to: change.toValue });
       case "SET_OWNER":
         return translate("OMS company: {from} → {to}", { from: companyName(change.fromValue) ?? none(), to: companyName(change.toValue) ?? none() });
-      case "END_DEPARTMENT_MAPPING":
-        return translate("Department: {from} → {to}", { from: change.fromValue ?? none(), to: none() });
-      case "MAP_DEPARTMENT":
-        return translate("Department: {from} → {to}", { from: change.fromValue ?? none(), to: change.toValue });
-      case "SET_RETURN_DEPARTMENT":
-        return translate("Return department: {from} → {to}", { from: change.fromValue ?? none(), to: change.toValue });
       default:
         return change.change;
     }
@@ -112,7 +105,6 @@ export function useNetSuiteSetupReview() {
   const sharing = reviewList(companyDb.tables.netSuiteReviewSharing, NETSUITE_REVIEW_SHARING_DOMAIN, "relationshipId");
   const { records: facilityRecords } = useLiveEntity<any>(companyDb.tables.netSuiteReviewFacilities);
   const { records: departmentParties } = useLiveEntity<any>(companyDb.tables.netSuiteReviewDepartmentParties);
-  const { records: departmentMappings } = useLiveEntity<any>(companyDb.tables.netSuiteReviewDepartmentMappings);
   const { records: accountFeatures } = useLiveEntity<any>(companyDb.tables.netSuiteAccountFeatures);
 
   const physicalFacilities = computed(() => facilityRecords.value
@@ -130,27 +122,34 @@ export function useNetSuiteSetupReview() {
   const locationSections = computed(() => {
     const heldNetSuiteIds = new Set(facilitiesWithId.value.map((facility: any) => facility.externalId));
     return {
-      differs: facilitiesWithId.value.filter((facility: any) => isSaveable(facility) && !isSharedNetSuiteId(facility)),
+      differs: facilitiesWithId.value.filter((facility: any) => facility.changes.length && !facility.refusals.length && !isSharedNetSuiteId(facility)),
       byHand: facilitiesWithId.value.filter((facility: any) => facility.refusals.length || isSharedNetSuiteId(facility)),
       unused: locations.rows.value.filter((location: any) => location.isInactive !== "Y" && !heldNetSuiteIds.has(location.netSuiteLocationId)),
-      matching: facilitiesWithId.value.filter((facility: any) => !isSaveable(facility) && !facility.refusals.length && !isSharedNetSuiteId(facility)),
+      matching: facilitiesWithId.value.filter((facility: any) => !facility.changes.length && !facility.refusals.length && !isSharedNetSuiteId(facility)),
     };
   });
 
   const subsidiarySections = computed(() => {
     const rows = subsidiaries.rows.value;
     const byHand = rows.filter((row: any) => hasRefusal(row, SUBSIDIARY_REFUSALS_FIXED_BY_HAND));
-    const differs = rows.filter((row: any) => isSaveable(row) && !byHand.includes(row));
+    const differs = rows.filter((row: any) => row.changes.length && !row.refusals.length);
+    const isParentSavedHere = (row: any) => differs.some((other: any) => other.subsidiaryId === row.parentId);
+    let waiting = rows.filter((row: any) => waitsForParent(row) && !byHand.includes(row));
+    for (let released = waiting.filter(isParentSavedHere); released.length; released = waiting.filter(isParentSavedHere)) {
+      differs.push(...released);
+      waiting = waiting.filter((row: any) => !released.includes(row));
+    }
+    byHand.push(...waiting.filter((row: any) => byHand.some((other: any) => other.subsidiaryId === row.parentId)));
     const matching = rows.filter((row: any) => !row.changes.length && !row.refusals.length);
     const unused = rows.filter((row: any) => !differs.includes(row) && !byHand.includes(row) && !matching.includes(row));
-    return { differs, byHand, unused, matching };
+    return { differs: differs.sort(byNumericId("subsidiaryId")), byHand: byHand.sort(byNumericId("subsidiaryId")), unused, matching };
   });
 
   const netSuiteDepartmentIds = computed(() => new Set(departments.rows.value.map((department: any) => department.netSuiteDepartmentId)));
   const departmentSections = computed(() => {
     const rows = departments.rows.value;
-    const byHand = rows.filter((row: any) => hasRefusal(row, DEPARTMENT_REFUSALS_FIXED_BY_HAND));
-    const differs = rows.filter((row: any) => isSaveable(row) && !byHand.includes(row));
+    const byHand = rows.filter((row: any) => hasRefusal(row, DEPARTMENT_REFUSALS_NEEDING_ACTION_FIRST));
+    const differs = rows.filter((row: any) => row.changes.length && !row.refusals.length && !byHand.includes(row));
     const matching = rows.filter((row: any) => !row.changes.length && !row.refusals.length);
     const unused = rows.filter((row: any) => !differs.includes(row) && !byHand.includes(row) && !matching.includes(row));
     return { differs, byHand, unused, matching };
@@ -158,13 +157,6 @@ export function useNetSuiteSetupReview() {
   const departmentsWithUnknownId = computed(() => departmentParties.value
     .filter((party: any) => !netSuiteDepartmentIds.value.has(party.externalId))
     .sort((first: any, second: any) => String(first.partyId).localeCompare(String(second.partyId))));
-
-  const storeDepartments = computed(() => {
-    const mappingByFacilityId = new Map(departmentMappings.value.map((mapping: any) => [mapping.facilityId, mapping]));
-    return physicalFacilities.value.map((facility: any) => ({ facility, mapping: mappingByFacilityId.get(facility.facilityId) }));
-  });
-  const departmentsOpenTo = (ownerPartyId?: string) => departments.rows.value
-    .filter((department: any) => department.isInactive !== "Y" && ownerPartyId && department.companyPartyIds.includes(ownerPartyId));
 
   const actionCounts = computed<Record<string, number>>(() => ({
     subsidiaries: subsidiarySections.value.differs.length + subsidiarySections.value.byHand.length,
@@ -182,8 +174,6 @@ export function useNetSuiteSetupReview() {
     isSharingOff: computed(() => accountFeatures.value.some((feature: any) => feature.featureId === "LOCATION_SHARING" && feature.isEnabled === "N")),
     departmentsWithUnknownId,
     facilitiesWithoutId,
-    storeDepartments,
-    departmentsOpenTo,
     isSharedNetSuiteId,
     locationSections,
     subsidiarySections,
@@ -205,12 +195,13 @@ export const REFUSAL_REASONS: Record<string, string> = {
   PARENT_NOT_SET_UP: "Its parent company is not set up. Save the parent too.",
   ALREADY_HELD: "An OMS location already has this NetSuite id.",
   FACILITY_NOT_FREE: "The OMS location already has a NetSuite id, or is not a physical location.",
-  COMPANY_NOT_SET_UP: "A company it belongs to is not set up yet. Save that company too.",
-  NOT_PHYSICAL: "The OMS location is not a physical location.",
-  NO_OWNER: "The OMS location has no company. Add its NetSuite location first.",
-  OWNER_NOT_SET_UP: "The company of the OMS location is not set up yet. Save that company too.",
-  NOT_OPEN_TO_OWNER: "NetSuite does not open this department to the company of the OMS location.",
+  COMPANY_NOT_SET_UP: "A company it belongs to is not set up yet. Save that company on the Subsidiaries tab.",
 };
+
+export function refusalText(refusal: { reason: string; message: string }, isParentBlocked = false): string {
+  if (isParentBlocked && refusal.reason === "PARENT_NOT_SET_UP") return translate("Its parent company cannot be saved on this page. Fix the parent first.");
+  return REFUSAL_REASONS[refusal.reason] ? translate(REFUSAL_REASONS[refusal.reason]) : refusal.message;
+}
 
 const COMPANY_NOT_SET_UP_STATUSES = ["DIFFERS", "DUPLICATE", "NOT_SET_UP"];
 
@@ -256,6 +247,7 @@ export function reviewRoute(tab: string, id?: string) {
 }
 
 export interface ReviewSave {
+  id: string;
   url: string;
   data: Record<string, string>;
   summary: string;
@@ -295,42 +287,46 @@ export function useNetSuiteSetupReviewSave() {
       .forEach((refresh) => logger.error("Could not refresh the NetSuite setup review after saving", (refresh as PromiseRejectedResult).reason));
   };
 
-  const save = async (saves: ReviewSave[], doneMessage: string): Promise<boolean> => {
+  const save = async (saves: ReviewSave[], doneMessage: string): Promise<string[]> => {
     const changeReason = await askReason(saves.map((reviewSave) => reviewSave.summary));
-    if (!changeReason) return false;
+    if (!changeReason) return [];
     isSaving.value = true;
     emitter.emit("presentLoader");
-    let savedCount = 0;
+    const savedIds: string[] = [];
     try {
       for (const reviewSave of saves) {
         const response: any = await api({ url: reviewSave.url, method: "put", data: { ...reviewSave.data, changeReason } });
         if (commonUtil.hasError(response)) throw response;
-        savedCount += 1;
+        savedIds.push(reviewSave.id);
       }
       commonUtil.showToast(doneMessage);
-      return true;
     } catch (error) {
       logger.error(error);
-      const notSaved = saves[savedCount].summary;
-      commonUtil.showToast(`${translate("Not saved: {summary}.", { summary: notSaved })} ${commonUtil.getErrorMessage(error)}`);
-      return false;
+      const notSaved = saves[savedIds.length].summary;
+      const notTried = saves.slice(savedIds.length + 1).map((reviewSave) => reviewSave.summary);
+      const outcome = notTried.length
+        ? translate("Saved {saved} of {total}. Not saved: {summary}. Not tried: {notTried}.", { saved: savedIds.length, total: saves.length, summary: notSaved, notTried: notTried.join("; ") })
+        : translate("Saved {saved} of {total}. Not saved: {summary}.", { saved: savedIds.length, total: saves.length, summary: notSaved });
+      commonUtil.showToast(`${outcome} ${commonUtil.getErrorMessage(error)}`);
     } finally {
       await refreshReview();
       emitter.emit("dismissLoader");
       isSaving.value = false;
     }
+    return savedIds;
   };
 
-  const saveAfterCheck = async (checkUrl: string, listName: string | undefined, params: Record<string, string>, saveUrl: string, name: string, doneMessage: string) => {
+  const saveAfterCheck = async (checkUrl: string, listName: string, params: Record<string, string>, saveUrl: string, name: string, doneMessage: string) => {
     try {
       const checkAnswer = await readCheck(checkUrl, params);
-      const checked = listName ? checkAnswer[listName][0] : checkAnswer;
+      const checked = checkAnswer[listName][0];
       if (checked.refusals.length) {
-        commonUtil.showToast(`${translate("Nothing was saved.")} ${checked.refusals.map((refusal: any) => translate(REFUSAL_REASONS[refusal.reason] ?? refusal.message)).join(" ")}`);
+        commonUtil.showToast(`${translate("Nothing was saved.")} ${checked.refusals.map((refusal: any) => refusalText(refusal)).join(" ")}`);
         return false;
       }
       const changes = checked.changes.map((change: any) => describeChange(change)).join("; ");
-      return await save([{ url: saveUrl, data: params, summary: translate("{name}: {changes}", { name, changes }) }], doneMessage);
+      const savedIds = await save([{ id: params.facilityId, url: saveUrl, data: params, summary: translate("{name}: {changes}", { name, changes }) }], doneMessage);
+      return savedIds.length > 0;
     } catch (error) {
       logger.error(error);
       commonUtil.showToast(`${translate("Nothing was saved.")} ${commonUtil.getErrorMessage(error)}`);
@@ -343,10 +339,5 @@ export function useNetSuiteSetupReviewSave() {
     "netsuite/facilityLocations", facility.facilityName ?? facility.facilityId, translate("NetSuite ID updated"),
   );
 
-  const saveFacilityDepartment = (facility: { facilityId: string; facilityName?: string }, netSuiteDepartmentId: string) => saveAfterCheck(
-    "netsuite/facilityDepartments/changes", undefined, { facilityId: facility.facilityId, netSuiteDepartmentId },
-    "netsuite/facilityDepartments", facility.facilityName ?? facility.facilityId, translate("Department updated"),
-  );
-
-  return { isSaving, save, saveFacilityLocation, saveFacilityDepartment };
+  return { isSaving, save, saveFacilityLocation };
 }

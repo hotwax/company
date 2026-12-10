@@ -35,8 +35,6 @@ export const netSuiteSubsidiariesDomain = defineSyncDomain({
           isInactive: yesNo(subsidiary.isInactive),
           sequence,
           organizationPartyIds: checked.organizationPartyIds,
-          parentPartyId: checked.parentPartyId,
-          roleTypeIds: checked.roleTypeIds,
           changes: checked.changes,
           refusals: checked.refusals,
           groupName: checked.organizationPartyIds.length === 1 ? groupNames[checked.organizationPartyIds[0]] : undefined,

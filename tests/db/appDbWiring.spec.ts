@@ -18,7 +18,6 @@ describe("Company app database wiring", () => {
         netSuiteReviewFacilities: "netSuiteReviewLocations",
         netSuiteAccountFeatures: "netSuiteReviewSharing",
         netSuiteReviewDepartmentParties: "netSuiteReviewDepartments",
-        netSuiteReviewDepartmentMappings: "netSuiteReviewDepartments",
       },
       unfilled: {
         users: "declared when the old cache was ported; nothing registers, fills or reads it",

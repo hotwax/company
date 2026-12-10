@@ -88,7 +88,7 @@
                 <ion-label class="ion-text-wrap">
                   <h2>{{ translate("{name} ({id})", { name: subsidiary.name, id: subsidiary.subsidiaryId }) }}</h2>
                   <p v-for="partyId in subsidiary.organizationPartyIds" :key="partyId">{{ translate("OMS organization: {partyId}", { partyId }) }}</p>
-                  <p v-for="refusal in subsidiary.refusals" :key="refusal.reason"><ion-text color="warning">{{ translate(REFUSAL_REASONS[refusal.reason] ?? refusal.message) }}</ion-text></p>
+                  <p v-for="refusal in subsidiary.refusals" :key="refusal.reason"><ion-text color="warning">{{ refusalText(refusal, true) }}</ion-text></p>
                 </ion-label>
               </ion-item>
             </ion-list>
@@ -105,7 +105,8 @@
               <ion-item v-for="subsidiary in shownSubsidiariesUnused" :key="subsidiary.subsidiaryId" :data-testid="`netsuite-review-subsidiary-${subsidiary.subsidiaryId}`">
                 <ion-label class="ion-text-wrap">
                   {{ translate("{name} ({id})", { name: subsidiary.name, id: subsidiary.subsidiaryId }) }}
-                  <p>{{ translate(subsidiary.isElimination === "Y" ? "Exists only for accounting." : "Inactive in NetSuite.") }}</p>
+                  <p v-if="waitsForParent(subsidiary)">{{ refusalText(subsidiary.refusals[0], true) }}</p>
+                  <p v-else>{{ translate(subsidiary.isElimination === "Y" ? "Exists only for accounting." : "Inactive in NetSuite.") }}</p>
                 </ion-label>
               </ion-item>
             </ion-list>
@@ -212,7 +213,7 @@
             <ion-item slot="header">
               <ion-label>
                 {{ translate("Fix by hand ({count})", { count: shownByHand.length }) }}
-                <p class="section-note">{{ translate("These need a change to the OMS location or in NetSuite. This page cannot fix them.") }}</p>
+                <p class="section-note">{{ translate("These need a change first: fix the OMS location or NetSuite by hand, or save a company on the Subsidiaries tab.") }}</p>
               </ion-label>
             </ion-item>
             <ion-list slot="content" lines="full">
@@ -221,7 +222,7 @@
                 <ion-label class="ion-text-wrap">
                   <h2>{{ translate("{name} ({id})", { name: facility.facilityName ?? facility.facilityId, id: facility.facilityId }) }}</h2>
                   <p>{{ translate("NetSuite location {name} ({id})", { name: netSuiteLocationName(facility.externalId) ?? "", id: facility.externalId }) }}</p>
-                  <p v-for="refusal in facility.refusals" :key="refusal.reason"><ion-text color="warning">{{ translate(REFUSAL_REASONS[refusal.reason] ?? refusal.message) }}</ion-text></p>
+                  <p v-for="refusal in facility.refusals" :key="refusal.reason"><ion-text color="warning">{{ refusalText(refusal) }}</ion-text></p>
                   <p v-if="isSharedNetSuiteId(facility)"><ion-text color="warning">{{ translate("More than one OMS location has this NetSuite id.") }}</ion-text></p>
                 </ion-label>
                 <ion-badge slot="end" :color="REVIEW_STATUS_COLORS.CANNOT_SAVE">{{ translate(REVIEW_STATUS_LABELS.CANNOT_SAVE) }}</ion-badge>
@@ -306,39 +307,19 @@
           </div>
         </template>
 
-        <ion-accordion-group multiple :value="openDepartmentSections" @ion-change="openDepartmentSections = $event.detail.value ?? []">
-          <ion-accordion v-if="!focusedId && storeDepartments.length" value="stores" data-testid="netsuite-review-departments-stores">
-            <ion-item slot="header">
-              <ion-label>
-                {{ translate("Store departments ({count})", { count: storeDepartments.length }) }}
-                <p class="section-note">{{ translate("The NetSuite department each OMS location books to, for orders and for returns.") }}</p>
-              </ion-label>
-            </ion-item>
-            <ion-list slot="content" lines="full">
-              <ion-item v-for="storeDepartment in storeDepartments" :key="storeDepartment.facility.facilityId"
-                :data-testid="`netsuite-review-store-department-${storeDepartment.facility.facilityId}`">
-                <ion-label class="ion-text-wrap">
-                  <h2>{{ translate("{name} ({id})", { name: storeDepartment.facility.facilityName ?? storeDepartment.facility.facilityId, id: storeDepartment.facility.facilityId }) }}</h2>
-                  <p>{{ storeDepartmentLine(storeDepartment.mapping) }}</p>
-                  <p v-if="storeDepartment.mapping && storeDepartment.mapping.returnDepartmentId !== storeDepartment.mapping.departmentExternalId">
-                    <ion-text color="warning">{{ translate("Orders use department {orders}. Returns use department {returns}.", { orders: storeDepartment.mapping.departmentExternalId ?? translate("none"), returns: storeDepartment.mapping.returnDepartmentId ?? translate("none") }) }}</ion-text>
-                  </p>
-                  <p v-if="lastChangeLine(storeDepartment.mapping?.lastChange)">{{ lastChangeLine(storeDepartment.mapping?.lastChange) }}</p>
-                </ion-label>
-                <ion-button slot="end" size="small" fill="outline" :disabled="isSaving"
-                  :data-testid="`netsuite-review-store-department-map-${storeDepartment.facility.facilityId}`" @click="chooseNetSuiteDepartment(storeDepartment.facility)">
-                  <ion-icon :icon="addOutline" />
-                  <ion-label>{{ translate("Map to a department") }}</ion-label>
-                </ion-button>
-              </ion-item>
-            </ion-list>
-          </ion-accordion>
+        <ion-item v-if="!focusedId" button detail lines="full" data-testid="netsuite-review-departments-mapping" @click="router.push('/netsuite/mappings/facilities')">
+          <ion-label class="ion-text-wrap">
+            {{ translate("Set a store's department on the Mapping page") }}
+            <p class="section-note">{{ translate("The department each OMS location books to is set in the Facilities group.") }}</p>
+          </ion-label>
+        </ion-item>
 
+        <ion-accordion-group multiple :value="openDepartmentSections" @ion-change="openDepartmentSections = $event.detail.value ?? []">
           <ion-accordion v-if="shownDepartmentsByHand.length || (!focusedId && departmentsWithUnknownId.length)" value="byHand" data-testid="netsuite-review-departments-by-hand">
             <ion-item slot="header">
               <ion-label>
                 {{ translate("Fix by hand ({count})", { count: shownDepartmentsByHand.length + (focusedId ? 0 : departmentsWithUnknownId.length) }) }}
-                <p class="section-note">{{ translate("These need a change to an OMS department or its company. This page cannot fix them.") }}</p>
+                <p class="section-note">{{ translate("These need a change first: fix an OMS organization by hand, or save a company on the Subsidiaries tab.") }}</p>
               </ion-label>
             </ion-item>
             <ion-list slot="content" lines="full">
@@ -347,7 +328,7 @@
                 <ion-label class="ion-text-wrap">
                   <h2>{{ translate("{name} ({id})", { name: department.name, id: department.netSuiteDepartmentId }) }}</h2>
                   <p v-for="partyId in department.organizationPartyIds" :key="partyId">{{ translate("OMS organization: {partyId}", { partyId }) }}</p>
-                  <p v-for="refusal in department.refusals" :key="refusal.reason"><ion-text color="warning">{{ translate(REFUSAL_REASONS[refusal.reason] ?? refusal.message) }}</ion-text></p>
+                  <p v-for="refusal in department.refusals" :key="refusal.reason"><ion-text color="warning">{{ refusalText(refusal) }}</ion-text></p>
                 </ion-label>
                 <ion-badge slot="end" :color="REVIEW_STATUS_COLORS.CANNOT_SAVE">{{ translate(REVIEW_STATUS_LABELS.CANNOT_SAVE) }}</ion-badge>
               </ion-item>
@@ -374,7 +355,7 @@
               <ion-item v-for="department in shownDepartmentsUnused" :key="department.netSuiteDepartmentId" :data-testid="`netsuite-review-department-${department.netSuiteDepartmentId}`">
                 <ion-label class="ion-text-wrap">
                   {{ translate("{name} ({id})", { name: department.name, id: department.netSuiteDepartmentId }) }}
-                  <p v-for="refusal in department.refusals" :key="refusal.reason">{{ translate(REFUSAL_REASONS[refusal.reason] ?? refusal.message) }}</p>
+                  <p v-for="refusal in department.refusals" :key="refusal.reason">{{ refusalText(refusal) }}</p>
                 </ion-label>
               </ion-item>
             </ion-list>
@@ -464,7 +445,7 @@ import {
   NETSUITE_REVIEW_DEPARTMENTS_DOMAIN, NETSUITE_REVIEW_LOCATIONS_DOMAIN, NETSUITE_REVIEW_SHARING_DOMAIN, NETSUITE_SUBSIDIARIES_DOMAIN,
 } from "@/config/appSyncConfig";
 import {
-  REFUSAL_REASONS, REVIEW_STATUS_COLORS, REVIEW_STATUS_LABELS, bySequence, reviewStatus, useNetSuiteSetupReview, useNetSuiteSetupReviewSave, useReviewText,
+  REFUSAL_REASONS, REVIEW_STATUS_COLORS, REVIEW_STATUS_LABELS, bySequence, refusalText, reviewStatus, useNetSuiteSetupReview, useNetSuiteSetupReviewSave, useReviewText, waitsForParent,
 } from "@/composables/useNetSuiteSetupReview";
 import SelectNetSuiteRecordModal from "@/components/netsuite-setup-review/SelectNetSuiteRecordModal.vue";
 import router from "@/router";
@@ -477,11 +458,11 @@ const REVIEW_TABS = [
 ];
 
 const {
-  subsidiaries, locations, departments, sharing, isSharingOff, departmentsWithUnknownId, facilitiesWithoutId, storeDepartments, departmentsOpenTo, isSharedNetSuiteId,
+  subsidiaries, locations, departments, sharing, isSharingOff, departmentsWithUnknownId, facilitiesWithoutId, isSharedNetSuiteId,
   subsidiarySections, locationSections, departmentSections, actionCounts, netSuiteLocationName, isNameDifferent,
 } = useNetSuiteSetupReview();
 const { describeChange, lastChangeLine, companyName, subsidiaryName } = useReviewText();
-const { isSaving, save, saveFacilityLocation, saveFacilityDepartment } = useNetSuiteSetupReviewSave();
+const { isSaving, save, saveFacilityLocation } = useNetSuiteSetupReviewSave();
 
 const route = useRoute();
 const tab = ref("subsidiaries");
@@ -550,7 +531,8 @@ async function saveSelectedSubsidiaries() {
   const chosenSubsidiaries = shownSubsidiariesDiffer.value
     .filter((subsidiary: any) => selectedSubsidiaryIds.value.includes(subsidiary.subsidiaryId))
     .sort(bySequence);
-  const isSaved = await save(chosenSubsidiaries.map((subsidiary: any) => ({
+  const savedIds = await save(chosenSubsidiaries.map((subsidiary: any) => ({
+    id: subsidiary.subsidiaryId,
     url: "netsuite/subsidiaryOrganizations",
     data: { subsidiaryId: subsidiary.subsidiaryId },
     summary: translate("{company}: {changes}", {
@@ -558,7 +540,7 @@ async function saveSelectedSubsidiaries() {
       changes: subsidiary.changes.length ? subsidiary.changes.map(describeChange).join("; ") : translate(REFUSAL_REASONS.PARENT_NOT_SET_UP),
     }),
   })), translate("Companies updated"));
-  if (isSaved) selectedSubsidiaryIds.value = [];
+  selectedSubsidiaryIds.value = selectedSubsidiaryIds.value.filter((subsidiaryId) => !savedIds.includes(subsidiaryId));
 }
 
 const selectedFacilityIds = ref<string[]>([]);
@@ -573,12 +555,13 @@ function selectAllWrongCompany(isSelected: boolean) {
 
 async function saveSelectedFacilities() {
   const chosenFacilities = shownWrongCompany.value.filter((facility: any) => selectedFacilityIds.value.includes(facility.facilityId));
-  const isSaved = await save(chosenFacilities.map((facility: any) => ({
+  const savedIds = await save(chosenFacilities.map((facility: any) => ({
+    id: facility.facilityId,
     url: "netsuite/facilityLocations",
     data: { facilityId: facility.facilityId, netSuiteLocationId: facility.externalId },
     summary: translate("{facility}: {changes}", { facility: facility.facilityName ?? facility.facilityId, changes: facility.changes.map(describeChange).join("; ") }),
   })), translate("OMS company updated"));
-  if (isSaved) selectedFacilityIds.value = [];
+  selectedFacilityIds.value = selectedFacilityIds.value.filter((facilityId) => !savedIds.includes(facilityId));
 }
 
 async function chooseNetSuiteLocation(facility: any) {
@@ -599,30 +582,6 @@ async function chooseNetSuiteLocation(facility: any) {
   await modal.present();
 }
 
-async function chooseNetSuiteDepartment(facility: any) {
-  const modal = await modalController.create({
-    component: SelectNetSuiteRecordModal,
-    componentProps: {
-      title: "Select NetSuite department",
-      facilityName: facility.facilityName ?? facility.facilityId,
-      note: "NetSuite departments open to the company of this OMS location",
-      searchPlaceholder: "Search NetSuite departments",
-      emptyText: "No NetSuite departments found",
-      records: departmentsOpenTo(facility.ownerPartyId).map((department: any) => ({ netSuiteId: department.netSuiteDepartmentId, name: department.name })),
-    },
-  });
-  modal.onDidDismiss().then(({ data }: any) => {
-    if (data?.netSuiteId) void saveFacilityDepartment(facility, data.netSuiteId);
-  });
-  await modal.present();
-}
-
-function storeDepartmentLine(mapping?: { departmentExternalId?: string; departmentName?: string }) {
-  return mapping?.departmentExternalId
-    ? translate("Department {name} ({id})", { name: mapping.departmentName ?? "", id: mapping.departmentExternalId })
-    : translate("No department");
-}
-
 const selectedDepartmentIds = ref<string[]>([]);
 const shownDepartmentIds = computed(() => shownDepartmentsDiffer.value.map((department: any) => department.netSuiteDepartmentId));
 const allDepartmentsSelected = computed(() => shownDepartmentIds.value.length > 0
@@ -635,12 +594,13 @@ function selectAllDepartments(isSelected: boolean) {
 
 async function saveSelectedDepartments() {
   const chosenDepartments = shownDepartmentsDiffer.value.filter((department: any) => selectedDepartmentIds.value.includes(department.netSuiteDepartmentId));
-  const isSaved = await save(chosenDepartments.map((department: any) => ({
+  const savedIds = await save(chosenDepartments.map((department: any) => ({
+    id: department.netSuiteDepartmentId,
     url: "netsuite/departmentOrganizations",
     data: { netSuiteDepartmentId: department.netSuiteDepartmentId },
     summary: translate("{department}: {changes}", { department: department.name, changes: department.changes.map(describeChange).join("; ") }),
   })), translate("Departments updated"));
-  if (isSaved) selectedDepartmentIds.value = [];
+  selectedDepartmentIds.value = selectedDepartmentIds.value.filter((departmentId) => !savedIds.includes(departmentId));
 }
 
 const sharingGroups = computed(() => {

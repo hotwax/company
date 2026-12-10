@@ -139,8 +139,8 @@ Manager uses this page to see which subsidiary has failures.
 
 The three statuses:
 
-- Set up: the OMS has the subsidiary's organization.
-- Not set up: NetSuite has the subsidiary. The OMS has no organization for it yet.
+- Set up: the OMS organization matches NetSuite, with no change to make and nothing that stops a save.
+- Not set up: NetSuite has the subsidiary. The OMS has no organization for it, more than one, or one that differs from NetSuite.
 - Skipped (accounting only): the subsidiary exists only for accounting, so it gets no
   organization. Example: an elimination subsidiary. It removes sales between the client's own
   companies from the group report, and never sells.
@@ -181,8 +181,8 @@ NetSuite, and saves them. It follows steps 2 to 7 and step 9 of the setup story 
 [PR 761](https://github.com/hotwax/mantle-netsuite-connector/pull/761).
 
 Opened by the Customer Success Manager, from the "Review setup" button on the NetSuite home. The
-first review comes before any flow is switched on. A later review shows only what changed in
-NetSuite.
+first review comes before any flow is switched on. A later review shows what the OMS still has
+to change to match NetSuite.
 
 How the review works:
 
@@ -192,19 +192,20 @@ How the review works:
 2. Company proposes the OMS setup, and compares it with what the OMS has now.
 3. The Customer Success Manager makes the choices NetSuite cannot make.
 4. Company warns about anything that looks wrong.
-5. The Customer Success Manager saves. Company records it in one step, with who saved it and when.
+5. The Customer Success Manager saves, one record at a time, and gives a reason. Company records
+   who saved, when, and why.
 
 | Question, in order | Where the page answers it |
 |---|---|
 | What does NetSuite have? | Four sections: Subsidiaries, Locations, Departments and Location sharing. Each row is one NetSuite record, with its name and id |
 | What does the OMS have now? | Each row shows the OMS record beside it, such as a location's owner |
-| What will change? | Each row's status: Matches, New or Differs |
-| Which OMS location is this NetSuite location? | A "Pick OMS location" choice, on a row where no OMS location has its NetSuite id |
-| Which subsidiaries does the client use? | A "Use" box on each subsidiary row. An accounting-only subsidiary shows "Skipped" instead |
+| What will change? | Each row's status: Matches, New, Differs or Cannot save, with the changes listed on the row |
+| Which NetSuite location is this OMS location? | A "NetSuite ID" choice, on an OMS location that has no NetSuite id |
+| Which subsidiaries does the client use? | A select box on each subsidiary row that differs. An accounting-only subsidiary is listed as one the OMS does not use |
 | Which companies share locations? | The Location sharing section. Its rows are for review only |
 | What looks wrong? | A warning under the row |
-| How do I keep my choices? | A "Save" button. The top line then shows who saved and when |
-| What changed since the last save? | A "Changes since last review" filter. It shows only what changed in NetSuite, such as a new store |
+| How do I keep my choices? | Select the rows and press "Use NetSuite". The page asks for a reason, then saves each row in turn |
+| Who changed a row last? | Each row shows who changed it last, when, and the reason, from the audit log |
 
 The statuses:
 
@@ -213,6 +214,8 @@ The statuses:
 - Differs: the OMS has the record with another value. Example: the OMS says US (1) owns the New
   York store. NetSuite says US stores (2) owns it. The Customer Success Manager picks "Use
   NetSuite".
+- Cannot save: a rule stops the save, such as two OMS organizations holding one NetSuite id. The
+  row says why, and the fix is by hand.
 
 What each section shows. A role says what an organization is. Internal Organization means one of
 the client's own.
@@ -221,7 +224,7 @@ the client's own.
 |---|---|---|---|---|
 | Subsidiaries | Name, id, parent, active or not | The organization with that subsidiary id, and its parent | An organization with the roles Internal Organization and Subsidiary, placed in the company tree. A company with companies under it also has the role Parent Organization. An accounting-only subsidiary is marked "Skipped" | Which subsidiaries the client uses |
 | Locations | Name, id, subsidiary, active or not | The OMS location with that NetSuite id, and its owner | The owner is the organization of the location's subsidiary | Which OMS location it is, when none has its id |
-| Departments | Name, id, subsidiary, active or not | The organization with that department id | An organization with the roles Internal Organization and Department, under its company | None |
+| Departments | Name, id, active or not | The organization with that department id | An organization with the roles Internal Organization and Department, under its company | "Use NetSuite" makes or fixes the department organization. A store's own department is set on the Mapping page, Facilities group |
 | Location sharing | The originating company, the inventory company, the locations that may ship, and the locations that may take returns | Nothing | Nothing. Save does not change it | None. The Customer Success Manager reviews each pair |
 
 The warnings, from step 6 of the setup story:
@@ -238,29 +241,25 @@ location.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│ ←  Review setup                                          [Save]  │
+│ ←  Review setup                                                  │
 ├──────────────────────────────────────────────────────────────────┤
-│ Last saved by Priya, 24 Nov 2026    [Changes since last review]  │
-│                                                                  │
 │ Subsidiaries   [Locations]   Departments   Location sharing      │
 │                                                                  │
-│ NetSuite location        OMS now                Status           │
-│ Newark warehouse (7)     Newark warehouse       Matches          │
-│   owner US (1)           owner US (1)                            │
-│ New York store (22)      New York store         Differs          │
-│   owner US stores (2)    owner US (1)           [Use NetSuite]   │
-│ Toronto store (21)       [Pick OMS location]    New              │
-│   owner Canada (13)                                              │
-│ Boston store (9)         Boston store           Matches          │
-│   owner US stores (2)    owner US stores (2)                     │
-│   ! NetSuite location 9 is inactive                              │
+│ OMS location       OMS company        NetSuite company   Status  │
+│ [x] New York store US (1)             US stores (2)      Differs │
+│     Last changed by Priya, 24 Nov 2026. Canada goes live         │
+│ OMS locations with no NetSuite id                                │
+│ Toronto store                          [NetSuite ID]     New     │
+│                                                                  │
+│ 1 selected                                  [Use NetSuite]       │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
 - The four sections are tabs. The sketch shows Locations.
-- Each row shows NetSuite on the left, the OMS now in the middle, and the status on the right.
-- A warning sits under its row, marked "!".
-- "Save" records every confirmed row in one step.
+- Each row shows the OMS location, its OMS company, the company NetSuite uses, and the status.
+- Rows that match, rows the OMS does not use, and rows to fix by hand sit in sections below.
+- "Use NetSuite" asks for one reason, then saves each selected row in turn. If one fails, the
+  message says what was saved, what failed and what was not tried.
 
 ### 4.3 Subsidiary page
 
@@ -848,11 +847,11 @@ Opened by the Customer Success Manager, every day.
 8. Read the client's NetSuite subsidiaries, locations, departments and Global Inventory
    Relationship records, each as a plain NetSuite list. Each list is one fixed SuiteQL query, not a
    free query. The review (4.2) reads the OMS side through GraphQL.
-9. One check that says what saving the review would change, row by row, with the reasons. The
+9. One check for each record type that says what saving it would change, with the reasons. The
    review (4.2) shows it before saving, and the save runs the same check. "Matches" and "Differs"
    are page utilities. See hotwax/mantle-netsuite-connector#925.
-10. Save the confirmed setup in one step: the organizations, their roles, the company tree, the
-    department organizations and each location's owner. Record who saved it and when.
+10. One save for each record, with a reason: a subsidiary's organization, a department's
+    organization, and a location's NetSuite id and owner. Record who saved it, when, and why.
 
 Where the subsidiary id lives: on the company's organization, as its NetSuite id. This is ruled.
 The product store's own external id stays only for the old order feed and the transfer order
