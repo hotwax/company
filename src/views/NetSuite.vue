@@ -379,7 +379,7 @@ function openShipmentMethod() {
 }
 
 function openPaymentMethods() {
-  router.push("/netsuite/payment-methods")
+  router.push("/netsuite/mappings/payment-methods")
 }
 
 function openDepartments() {

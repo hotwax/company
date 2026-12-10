@@ -17,7 +17,7 @@ stands up and administers an OMS tenant. Functional areas, each a route family:
 | Users & security | `/users`, `/user-details/:partyId`, `/create-user`, `/user-quick-setup/:partyId`, `/security-groups`, `/app-permissions` | `User*`, `Security*`, `AppPermissions` |
 | Shopify integration | `/shopify`, `/shopify-connection-details/:id/**` (locations, shipment/payment methods, sales channels, product types, product-sync, order-sync) | `Shopify*` |
 | Klaviyo integration | `/klaviyo`, `/klaviyo/:id` | `Klaviyo*` |
-| NetSuite integration | `/netsuite/*` (shipment methods, payment methods, inventory variances, sales channel, departments, `/netsuite/mappings` and `/netsuite/mappings/:groupId`) | `NetSuite`, `ShipmentMethods`, `PaymentMethods`, `InventoryVariances`, `SalesChannel`, `Departments`, `NetSuiteMappings`, `NetSuiteMappingKind` |
+| NetSuite integration | `/netsuite/*` (shipment methods, inventory variances, sales channel, departments, `/netsuite/mappings` and `/netsuite/mappings/:groupId`) | `NetSuite`, `ShipmentMethods`, `InventoryVariances`, `SalesChannel`, `Departments`, `NetSuiteMappings`, `NetSuiteMappingKind` |
 | AI agent surface | `/composer`, `/workforce` | `views/agent/*` |
 | App shell | `/login`, `/reset-password`, `/settings` | `Settings`, `ResetPassword`, `Login` (from `@common`) |
 
