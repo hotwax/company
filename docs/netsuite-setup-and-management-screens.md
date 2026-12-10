@@ -567,23 +567,23 @@ Every part copies a page that exists in the Company app today. File paths are un
 
 | Part | Copies | File and element |
 |---|---|---|
-| Mappings list: header | The NetSuite mapping pages | `views/ShipmentMethods.vue`: `ion-header` > `ion-toolbar` with `ion-back-button default-href="/netsuite"` and `ion-title` |
+| Mappings list: header | The NetSuite mapping pages | `views/NetSuiteMappings.vue`: `ion-header` > `ion-toolbar` with `ion-back-button default-href="/netsuite"` and `ion-title` |
 | Mappings list: one card of kinds | The "Order mapping readiness" card | `views/ShopifyOrderSyncConfigure.vue`: `ion-card` > `ion-card-header` > `ion-card-title`, then `ion-list lines="full"` |
 | Mappings list: one row per kind | A row of the same card | `views/ShopifyOrderSyncConfigure.vue`: `ion-item button detail`, `ion-icon slot="start"` (`checkmarkCircleOutline` success or `alertCircleOutline` warning), `ion-label` with a `p` line, `ion-badge slot="end"` "Ready" or "Missing" |
-| Kind page: header | The NetSuite mapping pages | `views/ShipmentMethods.vue`: `ion-back-button` and `ion-title`. The back button goes to the Mappings list |
-| Kind page: what the kind is for | The intro of the mapping pages | `views/ShipmentMethods.vue`: `div.header` > `ion-item lines="none"` with `shieldCheckmarkOutline` and `ion-label` with a `p` line |
+| Kind page: header | The NetSuite mapping pages | `views/NetSuiteMappingKind.vue`: `ion-back-button` and `ion-title`. The back button goes to the Mappings list |
+| Kind page: what the kind is for | The intro of the mapping pages | `views/NetSuiteMappingKind.vue`: `div.header` > `ion-item lines="none"` with `shieldCheckmarkOutline` and `ion-label` with a `p` line |
 | Kind page: the count | The "Mapped variants" line | `components/ShopifyProductMappingsModal.vue`: `ion-item` > `ion-label` and `ion-note slot="end"` "12 / 15" |
 | Kind page: search | The Carriers page | `views/Carriers.vue`: `ion-searchbar` at the top of `ion-content` |
-| Kind page: loading | The mapping pages | `views/ShipmentMethods.vue`: `div.list-item` rows with `ion-skeleton-text animated` |
+| Kind page: loading | The mapping pages | `views/NetSuiteMappingKind.vue`: `div.list-item` rows with `ion-skeleton-text animated` |
 | Kind page: a list fails to load | The Carriers page | `views/Carriers.vue`: `ion-item color="danger"` with the message and a "Retry" `ion-button` |
-| Kind page: one row per OMS value | The mapping rows | `views/ShipmentMethods.vue`: `div.list-item` > `ion-item lines="none"` with the value's name and a `p` with its id |
-| Kind page: a mapped value | The NetSuite ID chip | `views/ShipmentMethods.vue`: `ion-chip outline` with `ion-label` "UPS Ground (2830)" and `ion-icon closeCircleOutline` to remove, then `ion-label` > `p` naming the NetSuite field |
-| Kind page: an unmapped value | The add button | `views/ShipmentMethods.vue`: `ion-button size="small" fill="outline"` with `addOutline` and "NetSuite ID" |
-| Kind page: more than one mapping on a row, such as tax code and tax variance item | The extra columns of a mapping row | `views/ShipmentMethods.vue`: more `ion-label` or chip columns in the same `div.list-item`, with `--columns-desktop` set to the count |
-| Kind page: a yes or no value | The variance checkbox | `views/InventoryVariances.vue`: `ion-checkbox` in a `div.ion-padding-end` column of the row |
+| Kind page: one row per OMS value | The mapping rows | `views/NetSuiteMappingKind.vue`: `div.list-item` > `ion-item lines="none"` with the value's name and a `p` with its id |
+| Kind page: a mapped value | The NetSuite ID chip | `views/NetSuiteMappingKind.vue`: `ion-chip outline` with `ion-label` "UPS Ground (2830)" and `ion-icon closeCircleOutline` to remove, then `ion-label` > `p` naming the NetSuite field |
+| Kind page: an unmapped value | The add button | `views/NetSuiteMappingKind.vue`: `ion-button size="small" fill="outline"` with `addOutline` and "NetSuite ID" |
+| Kind page: more than one mapping on a row, such as tax code and tax variance item | The extra columns of a mapping row | `views/NetSuiteMappingKind.vue`: more `ion-label` or chip columns in the same `div.list-item`, with `--columns-desktop` set to the count |
+| Kind page: a yes or no value | The checkbox of the Facilities group | `views/NetSuiteMappingKind.vue`: `ion-checkbox` in a `div.ion-padding-end` column of the row |
 | Kind page: the warning on a row | The mapping warning | `views/ShopifyOrderSyncConfigure.vue`: `ion-icon slot="start" :icon="alertCircleOutline" color="warning"` and `p class="mapping-warning"`, in the row's first `ion-item` |
 | Kind page: a mapping that cannot be removed (service product items) | The Shopify name chip | `views/ShopifyShipmentMethods.vue`: `ion-chip outline class="ion-no-margin"` with only its `ion-label`, no close icon |
-| Kind page: "Not checked" on a row | The id line of a mapping row | `views/ShipmentMethods.vue`: a `p` line in the row's first `ion-item`, with no warning icon |
+| Kind page: "Not checked" on a row | The id line of a mapping row | `views/NetSuiteMappingKind.vue`: a `p` line in the row's first `ion-item`, with no warning icon |
 | Pick modal: one NetSuite record | The NetSuite pick modal, a copy of the facility picker | `components/netsuite/SelectNetSuiteRecordModal.vue`: close button and `ion-title`; a second `ion-toolbar` with `ion-searchbar`; banner `ion-item class="context-banner"`; `ion-radio-group` of name and `p` id; `div.empty-state`; save `ion-fab` |
 | Pick modal: an OMS carrier, product or other OMS record | The same pick modal, given OMS records | `components/netsuite/SelectNetSuiteRecordModal.vue` |
 | Pick an OMS facility | The facility picker itself | `components/facility/SelectFacilityModal.vue` with `isFacilityLogin` true, so it offers one choice |

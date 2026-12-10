@@ -94,7 +94,7 @@ export function useFacilityIdentifications() {
  * owns exactly one mapping type.
  */
 export function useNetSuite(integrationTypeId?: any) {
-  const { mappings, valueByKey, mappingByKey, hydrated } = useIntegrationTypeMappings(integrationTypeId);
+  const { mappings } = useIntegrationTypeMappings(integrationTypeId);
 
   const refreshMappings = () => resyncDomain("integrationTypeMapping");
 
@@ -142,13 +142,5 @@ export function useNetSuite(integrationTypeId?: any) {
     emitter.emit("dismissLoader");
   };
 
-  return {
-    // reads
-    mappings, valueByKey, mappingByKey, hydrated,
-    // raw writes
-    addMapping, updateMapping,
-    refreshMappings,
-    // prompt-driven helpers
-    addNetSuiteId, updateNetSuiteId,
-  };
+  return { mappings, addNetSuiteId, updateNetSuiteId };
 }
