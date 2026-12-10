@@ -616,7 +616,7 @@ means the pick modal of NetSuite records. "Type" means the type box.
 | # | Kind | Kind id | Rows | Mapping | How it is set |
 |---|---|---|---|---|---|
 | 1 | Shipping methods | `SHIP_METHOD` | Each OMS shipping method | NetSuite ship method | Pick. Today's Shipment methods page already has this layout and modal |
-| 2 | Payment methods | `PAYMENT_METHOD`, being added (connector #906) | Each OMS payment method type, with its company payment method | NetSuite payment method | Pick. The mapping is kept on the company payment method, where the Orders flow reads it |
+| 2 | Payment methods | `PAYMENT_METHOD` | Each OMS payment method type, with its company payment method | NetSuite payment method | Pick. The mapping is kept on the company payment method, where the Orders flow reads it |
 | 3 | Line tags | `LINE_TAG_METHOD`, `LINE_TAG_SHOPIFY` | Each OMS shipping method, and one row "Fulfilled by Shopify" | The client's line tag | Type. No NetSuite list is read for tags |
 | 4 | Return item statuses | `INVENTORY_STATUS` | Each return item status: available, returned, not returned | NetSuite inventory status | Pick |
 | 5 | Damage locations | `DAMAGE_LOCATION` | Each return reason | NetSuite location | Pick |
@@ -778,7 +778,7 @@ sends them. Reads of NetSuite's lists are the connector's REST paths. Every save
 | Tax rates | `taxAuthorityRateProducts` (`taxAuthorityRateSeqId`, `taxAuthGeoId`, `taxAuthPartyId`, `taxPercentage`, `externalId`). The mapping is the rate's `externalId` | `PUT netsuite/mappings`, with the `taxAuthorityRateSeqId` as `omsValueId` |
 | Tax authorities | `taxAuthorities` (`taxAuthGeoId`, `taxAuthPartyId`, `externalId`). The mapping is the authority's `externalId` | `PUT netsuite/mappings`, with `taxAuthGeoId::taxAuthPartyId` as `omsValueId`, such as `USA_CA::CA_BOE` |
 | Service product items | The product ids, from: `productStoreSettings` of the two credit setting types; `productStoreShipmentMeths` (`shippingChargeProductId`, `shippingDiscountProductId`); `integrationTypeMappings` of `NS_RETURN_CONFIG`, key `RestockFeeProductId`; `goodIdentifications` of type `SHOPIFY_TAX_TITLE`. Then `products` by those ids, and `APPEASEMENT` and `GIFT_CARD`, for the names. The mapping: `goodIdentifications` of type `NETSUITE_PRODUCT_ID` | `PUT netsuite/mappings`, with the `productId` as `omsValueId`. The save refuses a remove |
-| Payment methods | The company payment methods, read through kind `PAYMENT_METHOD` when connector #906 adds it | The save #906 names |
+| Payment methods | `paymentMethodTypes` (`paymentMethodTypeId`, `description`), and `companyPaymentMethods` (`paymentMethodTypeId`, `externalId`). The mapping is the company payment method's `externalId` | `PUT netsuite/mappings`, with the `paymentMethodTypeId` as `omsValueId`. The first save for a type with no company payment method creates it |
 | Pick modal, NetSuite records | REST `netsuite/shipMethods`, `paymentMethods`, `inventoryStatuses`, `items`, `taxCodes`, `priceLevels`, `departments`, `locations`, and `customListValues` with the client's list id. Each row gives id, name and whether it is inactive | None |
 | Pick modal, OMS records | Carriers: `parties` with role `CARRIER` | None |
 
@@ -813,8 +813,6 @@ Page utilities. The page works these out from the rows it read. No connector rea
 - No existing pattern: marking a value that has no mapping on purpose. Example: a payment type paid
   on the order as a line has no NetSuite payment method on purpose (story rules). Today such a row
   stays unmapped and counts as "Missing".
-- A payment type with no company payment method has nowhere to save its mapping, and no page or
-  tool makes one today.
 - Where kind 24, Store return settings, is set, since this page has no store choice.
 - Where the page finds the client's custom list id for order sources.
 - A GraphQL read of the products mapping tree list nodes name. With it, those service products

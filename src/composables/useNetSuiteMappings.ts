@@ -156,7 +156,9 @@ async function storedEntriesOf(column: MappingColumn, kind: MappingKind | undefi
   }
   if(column.storedAs === "companyPaymentMethod") {
     const rows = await allNodes("companyPaymentMethods", "paymentMethodTypeId externalId");
-    return rows.filter(row => row.externalId).map(row => ({ key: row.paymentMethodTypeId, value: row.externalId }));
+    return rows
+      .sort((a, b) => Number(!a.externalId) - Number(!b.externalId))
+      .map(row => ({ key: row.paymentMethodTypeId, value: row.externalId ?? "" }));
   }
   if(column.storedAs === "productItem") {
     const identifications = (await Promise.all(chunksOf(rowIds, PRODUCT_CHUNK).map(chunk =>
