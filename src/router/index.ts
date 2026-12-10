@@ -40,7 +40,6 @@ const CreateCarrier = () => import("@/views/CreateCarrier.vue")
 const CarrierShipmentMethods = () => import("@/views/CarrierShipmentMethods.vue")
 const CarrierDetails = () => import("@/views/CarrierDetails.vue")
 const Settings = () => import("@/views/Settings.vue")
-const ShipmentMethods = () => import("@/views/ShipmentMethods.vue")
 const ShopifyConnectionDetails = () => import("@/views/ShopifyConnectionDetails.vue")
 const ShopifyInventorySync = () => import("@/views/ShopifyInventorySync.vue")
 const ShopifyInventoryEventHistory = () => import("@/views/ShopifyInventoryEventHistory.vue")
@@ -192,7 +191,6 @@ const routes: Array<RouteRecordRaw> = [
   { path: "/shipment-methods-setup/:partyId", name: "CarrierShipmentMethods", component: CarrierShipmentMethods, props: true, beforeEnter: requirePermission("CARRIER_SETUP_VIEW") },
   { path: "/carrier-details/:partyId", name: "CarrierDetailsAlias", component: CarrierDetails, props: true, beforeEnter: requirePermission("CARRIER_SETUP_VIEW") },
   { path: "/carriers/:partyId", name: "CarrierDetails", component: CarrierDetails, props: true, beforeEnter: requirePermission("CARRIER_SETUP_VIEW") },
-  { path: "/netsuite/shipment-methods", name: "ShipmentMethods", component: ShipmentMethods, beforeEnter: authGuard },
   { path: "/netsuite/mappings", name: "NetSuiteMappings", component: NetSuiteMappings, beforeEnter: authGuard },
   { path: "/netsuite/mappings/:groupId", name: "NetSuiteMappingKind", component: NetSuiteMappingKind, props: true, beforeEnter: authGuard },
   { path: "/netsuite/setup-review", name: "NetSuiteSetupReview", component: NetSuiteSetupReview, beforeEnter: authGuard },
