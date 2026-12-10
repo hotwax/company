@@ -35,7 +35,7 @@ export type ValueSetter =
   | { type: "carrier" }
   | { type: "checkbox" };
 
-export type StoredAs = "mappingRows" | "shopSetting" | "warehouseGroup" | "promotionItem" | "taxRateCode" | "taxAuthorityNexus" | "productItem" | "companyPaymentMethod" | { facilityIdentification: string };
+export type StoredAs = "mappingRows" | "shopSetting" | "warehouseGroup" | "promotionItem" | "taxRateCode" | "taxAuthorityNexus" | "productItem" | "companyPaymentMethod" | "facilityLocation" | { facilityPlaces: { roleTypeId: string; identificationTypeId: string } } | { facilityIdentification: string };
 
 export type RowSource =
   | "shipmentMethodTypes"
@@ -102,6 +102,7 @@ export interface OmsRow {
 export interface StoredEntry {
   key: string;
   value: string;
+  returnValue?: string;
 }
 
 export interface LoadedRowSet {
@@ -118,6 +119,7 @@ export interface GroupData {
 export interface MappingCell {
   value: string;
   duplicate: boolean;
+  placesDiffer: boolean;
 }
 
 export interface MappingRowView extends OmsRow {
@@ -129,6 +131,7 @@ export interface MappingRowView extends OmsRow {
 
 export type MappingWarning =
   | { type: "duplicate" }
+  | { type: "placesDiffer" }
   | { type: "inactive" | "gone"; list: NetSuiteListName; id: string }
   | { type: "notChecked" };
 
@@ -241,14 +244,17 @@ export const MAPPING_GROUPS: MappingGroup[] = [
     groupId: "facilities",
     title: "Facilities",
     intro: "Map facilities to NetSuite",
-    detail: "The tax on each order and return of a facility, and whether NetSuite ships its orders.",
+    detail: "The tax on each order and return of a facility, whether NetSuite ships its orders, and its NetSuite location, department and customer. A location, department or customer can be changed, not removed.",
     searchPlaceholder: "Search facilities",
     columns: [
       { kindId: "FACILITY_TAX_CODE", field: "NetSuite tax code", setter: pick("taxCodes"), storedAs: { facilityIdentification: "NETSUITE_DEFAULT_TAX_CODE" }, optional: true },
       { kindId: "TAX_VARIANCE_ITEM", field: "NetSuite tax variance item", setter: pick("items"), storedAs: { facilityIdentification: "NETSUITE_TAX_VARIANCE_ITEM" }, optional: true },
-      { kindId: "NETSUITE_WAREHOUSE", field: "Ships in NetSuite", setter: checkbox, storedAs: "warehouseGroup" }
+      { kindId: "NETSUITE_WAREHOUSE", field: "Ships in NetSuite", setter: checkbox, storedAs: "warehouseGroup" },
+      { kindId: "FACILITY_LOCATION", field: "NetSuite location", setter: pick("locations"), storedAs: "facilityLocation", noRemove: true },
+      { kindId: "FACILITY_DEPARTMENT", field: "NetSuite department", setter: pick("departments"), storedAs: { facilityPlaces: { roleTypeId: "DEFAULT_DEPARTMENT", identificationTypeId: "ORDR_ORGN_DPT" } }, optional: true, noRemove: true },
+      { kindId: "FACILITY_CUSTOMER", field: "NetSuite customer", setter: typed, storedAs: { facilityPlaces: { roleTypeId: "DEFAULT_B2C_CUSTOMER", identificationTypeId: "FAC_BLKT_CUST" } }, optional: true, noRemove: true }
     ],
-    rowSets: [{ source: "physicalFacilities", kindIds: ["FACILITY_TAX_CODE", "TAX_VARIANCE_ITEM", "NETSUITE_WAREHOUSE"] }]
+    rowSets: [{ source: "physicalFacilities", kindIds: ["FACILITY_TAX_CODE", "TAX_VARIANCE_ITEM", "NETSUITE_WAREHOUSE", "FACILITY_LOCATION", "FACILITY_DEPARTMENT", "FACILITY_CUSTOMER"] }]
   },
   {
     groupId: "promotions",
@@ -406,7 +412,8 @@ export const buildRowViews = (group: MappingGroup, data: GroupData): MappingRowV
     const cells: Record<string, MappingCell> = {};
     for(const kindId of rowSet.kindIds) {
       const entries = (data.stored[kindId] ?? []).filter(entry => entry.key === row.id);
-      cells[kindId] = { value: entries[0]?.value ?? "", duplicate: entries.length > 1 };
+      const placesDiffer = entries.some(entry => !!entry.value && !!entry.returnValue && entry.value !== entry.returnValue);
+      cells[kindId] = { value: entries[0]?.value ?? "", duplicate: entries.length > 1, placesDiffer };
     }
 
     return { ...row, rowKey: `${rowSet.kindIds[0]}:${row.id}`, nameList: rowSet.nameList, kindIds: rowSet.kindIds, cells };
@@ -433,6 +440,7 @@ export const warningsOf = (group: MappingGroup, row: MappingRowView, lists: Part
   for(const column of columnsOfRow(group, row)) {
     const cell = row.cells[column.kindId];
     if(cell.duplicate) {warnings.push({ type: "duplicate" });}
+    if(cell.placesDiffer) {warnings.push({ type: "placesDiffer" });}
     const setter = setterOf(column, row.id);
     if(setter.type !== "pick" || !cell.value) {continue;}
     const list = lists[setter.list];

@@ -98,7 +98,7 @@ const STATIC_ROUTES = [
   "/netsuite/inventory-variances",
   "/netsuite/mappings/payment-methods",
   "/netsuite/sales-channel",
-  "/netsuite/departments",
+  "/netsuite/mappings/facilities",
   "/settings",
   "/create-facility",
   "/create-product-store",
