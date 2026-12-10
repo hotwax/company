@@ -10,7 +10,7 @@ import {
   type MappingColumn,
   type MappingGroup,
   type MappingRowSet,
-  type MatchedValueKind,
+  type MappingKind,
   type NetSuiteListName,
   type NetSuiteRecord,
   type OmsRow,
@@ -26,7 +26,7 @@ const RETURN_ITEM_STATUS_TYPE_ID = "INV_SERIALIZED_STTS";
 const CARRIER_ROLE_TYPE_ID = "CARRIER";
 
 export interface MappingChange {
-  matchedValue: string;
+  mappingValue: string;
   changeReason: string;
 }
 
@@ -59,7 +59,7 @@ async function allNodes(root: string, fields: string, query?: string, pageSize =
 const idAndName = (id: string, name: string | null | undefined): OmsRow => ({ id, name: name || id, subtitle: id });
 
 async function kindKeyRows(kindId: string): Promise<OmsRow[]> {
-  const kinds = await allNodes("netSuiteMatchedValueKinds", "kindId keys(first: 25) { valueKey description sequenceNum }", `kindId:${kindId}`, 1);
+  const kinds = await allNodes("netSuiteMappingKinds", "kindId keys(first: 25) { valueKey description sequenceNum }", `kindId:${kindId}`, 1);
   const keys: any[] = kinds.find(kind => kind.kindId === kindId)?.keys ?? [];
 
   return [...keys]
@@ -142,7 +142,7 @@ async function serviceProductRows(): Promise<OmsRow[]> {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-async function storedEntriesOf(column: MappingColumn, kind: MatchedValueKind | undefined, now: number, rowIds: string[]): Promise<StoredEntry[]> {
+async function storedEntriesOf(column: MappingColumn, kind: MappingKind | undefined, now: number, rowIds: string[]): Promise<StoredEntry[]> {
   if(column.storedAs === "promotionItem") {
     return (await allNodes("productPromos", "productPromoId externalId")).map(row => ({ key: row.productPromoId, value: row.externalId ?? "" }));
   }
@@ -181,11 +181,11 @@ const savedMappingRows = (rowSet: MappingRowSet, stored: Record<string, StoredEn
     .map(key => ({ id: key, name: key, subtitle: rowSet.nameList ? key : "" }));
 
 export function useNetSuiteMappings() {
-  async function fetchKinds(): Promise<MatchedValueKind[]> {
-    return allNodes("netSuiteMatchedValueKinds", "kindId description sequenceNum integrationTypeId");
+  async function fetchKinds(): Promise<MappingKind[]> {
+    return allNodes("netSuiteMappingKinds", "kindId description sequenceNum integrationTypeId");
   }
 
-  async function fetchGroupData(group: MappingGroup, kinds: MatchedValueKind[]): Promise<GroupData> {
+  async function fetchGroupData(group: MappingGroup, kinds: MappingKind[]): Promise<GroupData> {
     const now = Date.now();
     const kindById = new Map(kinds.map(kind => [kind.kindId, kind]));
     const rowSets: LoadedRowSet[] = await Promise.all(group.rowSets.map(async rowSet => ({
@@ -237,30 +237,30 @@ export function useNetSuiteMappings() {
     const alert = await alertController.create({
       header,
       inputs: [
-        { name: "matchedValue", type: "text", label: valueLabel, placeholder: valueLabel, value: currentValue },
+        { name: "mappingValue", type: "text", label: valueLabel, placeholder: valueLabel, value: currentValue },
         { name: "changeReason", type: "text", placeholder: translate("Reason for this change"), attributes: { maxlength: 255 } }
       ],
       buttons: [
         { text: translate("Cancel"), role: "cancel" },
-        { text: translate("Save"), role: "confirm", handler: (data: any) => !!data.matchedValue?.trim() && !!data.changeReason?.trim() }
+        { text: translate("Save"), role: "confirm", handler: (data: any) => !!data.mappingValue?.trim() && !!data.changeReason?.trim() }
       ]
     });
     await alert.present();
     const { role, data } = await alert.onDidDismiss();
     if(role !== "confirm") {return undefined;}
-    const matchedValue = data.values.matchedValue.trim();
+    const mappingValue = data.values.mappingValue.trim();
 
-    return matchedValue === currentValue ? undefined : { matchedValue, changeReason: data.values.changeReason.trim() };
+    return mappingValue === currentValue ? undefined : { mappingValue, changeReason: data.values.changeReason.trim() };
   }
 
-  async function saveMatchedValue(save: MappingSave): Promise<boolean> {
-    const removing = !save.matchedValue;
+  async function saveMapping(save: MappingSave): Promise<boolean> {
+    const removing = !save.mappingValue;
     emitter.emit("presentLoader");
     try {
       const resp: any = await api({
-        url: "netsuite/matchedValues",
+        url: "netsuite/mappings",
         method: "put",
-        data: { kindId: save.kindId, omsValueId: save.omsValueId, matchedValue: save.matchedValue || undefined, changeReason: save.changeReason }
+        data: { kindId: save.kindId, omsValueId: save.omsValueId, mappingValue: save.mappingValue || undefined, changeReason: save.changeReason }
       });
       if(commonUtil.hasError(resp)) {throw resp;}
       commonUtil.showToast(translate(removing ? "NetSuite ID removed successfully" : "NetSuite ID updated successfully"));
@@ -274,5 +274,5 @@ export function useNetSuiteMappings() {
     }
   }
 
-  return { fetchKinds, fetchGroupData, fetchNetSuiteList, fetchCarriers, askReason, askValueAndReason, saveMatchedValue };
+  return { fetchKinds, fetchGroupData, fetchNetSuiteList, fetchCarriers, askReason, askValueAndReason, saveMapping };
 }

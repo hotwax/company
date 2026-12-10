@@ -392,7 +392,7 @@ The items from the flow's "Before switching on" list:
 2. Products have NetSuite item ids. Shows how many do not. Link: the Products flow.
 3. Stores and warehouses have NetSuite location ids. Shows which do not.
 4. Shipping methods, payment methods, tax codes and special items are mapped. Shows how many OMS
-   values have no match. Link: Mapping page (4.6).
+   values have no mapping. Link: Mapping page (4.6).
 5. Each chosen step has its template, the root node that builds the record for NetSuite.
 6. The go-live date is set. Done on this page.
 7. The store's jobs exist, paused. The page creates them when the steps are chosen.
@@ -471,7 +471,7 @@ After switch-on, the badge shows "On" and a "Pause" button. The page shows, top 
 │ ←  Orders · US                                   [On]  [Pause]   │
 ├──────────────────────────────────────────────────────────────────┤
 │ ! Switched on with 2 setup items missing: 14 products have no    │
-│   NetSuite id, 1 payment method has no match.                    │
+│   NetSuite id, 1 payment method has no mapping.                  │
 │                                                                  │
 │ Steps                                          Last run 10:30    │
 │ Step                     Failed  Stuck  >1 day  Not picked       │
@@ -529,10 +529,10 @@ The page maps each OMS value to the client's NetSuite record. Example: the shipp
 shipped "Standard".
 
 The story is
-[Matching OMS values to NetSuite](https://github.com/hotwax/mantle-netsuite-connector/blob/main/docs/netsuite-mappings/matching-values.md).
+[Mapping OMS values to NetSuite](https://github.com/hotwax/mantle-netsuite-connector/blob/main/docs/netsuite-mappings/mapping-values.md).
 This page does its steps 3, 4, 5 and 7, and asks the reason that step 13 keeps. The kinds it
 covers are in
-[matched-value-kinds.md](https://github.com/hotwax/mantle-netsuite-connector/blob/main/docs/netsuite-mappings/matched-value-kinds.md).
+[mapping-kinds.md](https://github.com/hotwax/mantle-netsuite-connector/blob/main/docs/netsuite-mappings/mapping-kinds.md).
 
 Opened by the Customer Success Manager: the HotWax Customer Success Manager, or the client's power
 user. The client's NetSuite Admin tells them which NetSuite record each value means. The user
@@ -610,7 +610,7 @@ How the parts work together:
 
 #### The kinds on this page
 
-The number is the row in matched-value-kinds.md. The kind id is the connector's `kindId`. "Pick"
+The number is the row in mapping-kinds.md. The kind id is the connector's `kindId`. "Pick"
 means the pick modal of NetSuite records. "Type" means the type box.
 
 | # | Kind | Kind id | Rows | Mapping | How it is set |
@@ -663,7 +663,7 @@ The Mappings list shows the kinds the connector has, except three:
 - `SELLING_COMPANY`: the setup review (4.2) sets the subsidiary.
 - `TAX_RATE_TYPE`: read only. An upgrade data file sets each tax type.
 
-Row 18 (transfer statuses) of matched-value-kinds.md is not a connector kind yet. It joins the list
+Row 18 (transfer statuses) of mapping-kinds.md is not a connector kind yet. It joins the list
 when the connector adds it, with the layout above.
 
 Mappings set on other pages:
@@ -764,26 +764,26 @@ sends them. Reads of NetSuite's lists are the connector's REST paths. Every save
 
 | Part | Reads | Saves |
 |---|---|---|
-| Mappings list | `netSuiteMatchedValueKinds(sortKey: SEQUENCE_NUM)`: `kindId`, `description`, `integrationTypeId`, and `keys` for a kind of fixed keys. Then each kind's rows, as below | None |
-| Shipping methods, line tags | `shipmentMethodTypes`, and `integrationTypeMappings` of the kind's `integrationTypeId` | `PUT netsuite/matchedValues` |
-| Damage locations | `returnReasons`, and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
-| Order sources | `enumerations` of type `ORDER_SALES_CHANNEL`, and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
-| Return item statuses | `statusItems` of type `INV_SERIALIZED_STTS`, and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
-| Kinds of fixed keys: "Fulfilled by Shopify", gift card items, tax codes, default damage location, price level, sales order form, return settings | The kind's `keys` (`valueKey`, `description`), and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
-| Shop selling facility | `shopifyShops` (`shopifyShopId`, `name`), and `integrationTypeMappings` | `PUT netsuite/matchedValues`, with the shop's `shopifyShopId` as `omsValueId` |
-| Prices include tax | `shopifyShops` (`shopId`, `name`) with `settings`; the mapping is the `SHPFY_TAX_INCLUSIVE` setting | `PUT netsuite/matchedValues`, with the shop's OMS `shopId` as `omsValueId`. Not the `shopifyShopId` the shop selling facility sends |
-| Carriers of ship methods, tracking patterns | `integrationTypeMappings` of the kind's type; carriers from `parties` with role `CARRIER`. No GraphQL query lists the ship methods seen on shipments, so a ship method with no carrier does not show | `PUT netsuite/matchedValues`. A new pattern or ship method is a save of a new value. A ship method no shipment carried is refused |
-| Facilities | `facilities` with `facilityType { facilityTypeId parentTypeId }`, kept by page utility 8; `facilityIdentifications` of the two tax types; `facilityGroupMembers` of group `NETSUITE_FULFILLMENT` | `PUT netsuite/matchedValues` |
-| Promotions | `productPromos` (`productPromoId`, `promoName`, `externalId`). The mapping is the promotion's `externalId` | `PUT netsuite/matchedValues`, with the `productPromoId` as `omsValueId` |
-| Tax rates | `taxAuthorityRateProducts` (`taxAuthorityRateSeqId`, `taxAuthGeoId`, `taxAuthPartyId`, `taxPercentage`, `externalId`). The mapping is the rate's `externalId` | `PUT netsuite/matchedValues`, with the `taxAuthorityRateSeqId` as `omsValueId` |
-| Tax authorities | `taxAuthorities` (`taxAuthGeoId`, `taxAuthPartyId`, `externalId`). The mapping is the authority's `externalId` | `PUT netsuite/matchedValues`, with `taxAuthGeoId::taxAuthPartyId` as `omsValueId`, such as `USA_CA::CA_BOE` |
-| Service product items | The product ids, from: `productStoreSettings` of the two credit setting types; `productStoreShipmentMeths` (`shippingChargeProductId`, `shippingDiscountProductId`); `integrationTypeMappings` of `NS_RETURN_CONFIG`, key `RestockFeeProductId`; `goodIdentifications` of type `SHOPIFY_TAX_TITLE`. Then `products` by those ids, and `APPEASEMENT` and `GIFT_CARD`, for the names. The mapping: `goodIdentifications` of type `NETSUITE_PRODUCT_ID` | `PUT netsuite/matchedValues`, with the `productId` as `omsValueId`. The save refuses a remove |
+| Mappings list | `netSuiteMappingKinds(sortKey: SEQUENCE_NUM)`: `kindId`, `description`, `integrationTypeId`, and `keys` for a kind of fixed keys. Then each kind's rows, as below | None |
+| Shipping methods, line tags | `shipmentMethodTypes`, and `integrationTypeMappings` of the kind's `integrationTypeId` | `PUT netsuite/mappings` |
+| Damage locations | `returnReasons`, and `integrationTypeMappings` | `PUT netsuite/mappings` |
+| Order sources | `enumerations` of type `ORDER_SALES_CHANNEL`, and `integrationTypeMappings` | `PUT netsuite/mappings` |
+| Return item statuses | `statusItems` of type `INV_SERIALIZED_STTS`, and `integrationTypeMappings` | `PUT netsuite/mappings` |
+| Kinds of fixed keys: "Fulfilled by Shopify", gift card items, tax codes, default damage location, price level, sales order form, return settings | The kind's `keys` (`valueKey`, `description`), and `integrationTypeMappings` | `PUT netsuite/mappings` |
+| Shop selling facility | `shopifyShops` (`shopifyShopId`, `name`), and `integrationTypeMappings` | `PUT netsuite/mappings`, with the shop's `shopifyShopId` as `omsValueId` |
+| Prices include tax | `shopifyShops` (`shopId`, `name`) with `settings`; the mapping is the `SHPFY_TAX_INCLUSIVE` setting | `PUT netsuite/mappings`, with the shop's OMS `shopId` as `omsValueId`. Not the `shopifyShopId` the shop selling facility sends |
+| Carriers of ship methods, tracking patterns | `integrationTypeMappings` of the kind's type; carriers from `parties` with role `CARRIER`. No GraphQL query lists the ship methods seen on shipments, so a ship method with no carrier does not show | `PUT netsuite/mappings`. A new pattern or ship method is a save of a new value. A ship method no shipment carried is refused |
+| Facilities | `facilities` with `facilityType { facilityTypeId parentTypeId }`, kept by page utility 8; `facilityIdentifications` of the two tax types; `facilityGroupMembers` of group `NETSUITE_FULFILLMENT` | `PUT netsuite/mappings` |
+| Promotions | `productPromos` (`productPromoId`, `promoName`, `externalId`). The mapping is the promotion's `externalId` | `PUT netsuite/mappings`, with the `productPromoId` as `omsValueId` |
+| Tax rates | `taxAuthorityRateProducts` (`taxAuthorityRateSeqId`, `taxAuthGeoId`, `taxAuthPartyId`, `taxPercentage`, `externalId`). The mapping is the rate's `externalId` | `PUT netsuite/mappings`, with the `taxAuthorityRateSeqId` as `omsValueId` |
+| Tax authorities | `taxAuthorities` (`taxAuthGeoId`, `taxAuthPartyId`, `externalId`). The mapping is the authority's `externalId` | `PUT netsuite/mappings`, with `taxAuthGeoId::taxAuthPartyId` as `omsValueId`, such as `USA_CA::CA_BOE` |
+| Service product items | The product ids, from: `productStoreSettings` of the two credit setting types; `productStoreShipmentMeths` (`shippingChargeProductId`, `shippingDiscountProductId`); `integrationTypeMappings` of `NS_RETURN_CONFIG`, key `RestockFeeProductId`; `goodIdentifications` of type `SHOPIFY_TAX_TITLE`. Then `products` by those ids, and `APPEASEMENT` and `GIFT_CARD`, for the names. The mapping: `goodIdentifications` of type `NETSUITE_PRODUCT_ID` | `PUT netsuite/mappings`, with the `productId` as `omsValueId`. The save refuses a remove |
 | Payment methods | The company payment methods, read through kind `PAYMENT_METHOD` when connector #906 adds it | The save #906 names |
 | Pick modal, NetSuite records | REST `netsuite/shipMethods`, `paymentMethods`, `inventoryStatuses`, `items`, `taxCodes`, `priceLevels`, `departments`, `locations`, and `customListValues` with the client's list id. Each row gives id, name and whether it is inactive | None |
 | Pick modal, OMS records | Carriers: `parties` with role `CARRIER` | None |
 
-The save takes `kindId`, `omsValueId`, `matchedValue` and `changeReason`. A save with no
-`matchedValue` removes the mapping. The connector refuses a save with no reason, and keeps each
+The save takes `kindId`, `omsValueId`, `mappingValue` and `changeReason`. A save with no
+`mappingValue` removes the mapping. The connector refuses a save with no reason, and keeps each
 change with the old value, the new value, who, when and the reason.
 
 Page utilities. The page works these out from the rows it read. No connector read does them:

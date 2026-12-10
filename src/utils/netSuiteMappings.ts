@@ -83,7 +83,7 @@ export interface MappingGroup {
   create?: MappingCreate;
 }
 
-export interface MatchedValueKind {
+export interface MappingKind {
   kindId: string;
   description: string;
   sequenceNum: number;
@@ -361,7 +361,7 @@ export const listsOfGroup = (group: MappingGroup): NetSuiteListName[] => {
   return [...names];
 };
 
-export const groupsOfKinds = (kinds: MatchedValueKind[]): MappingGroup[] => {
+export const groupsOfKinds = (kinds: MappingKind[]): MappingGroup[] => {
   const kindById = new Map(kinds.filter(kind => !EXCLUDED_KIND_IDS.includes(kind.kindId)).map(kind => [kind.kindId, kind]));
   const present = MAPPING_GROUPS
     .map(group => {
