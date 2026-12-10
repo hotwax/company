@@ -150,12 +150,14 @@ async function facilityPlaceEntries(roleTypeId: string, identificationTypeId: st
     allNodes("facilityIdentifications", "facilityId idValue fromDate thruDate", `facilityIdenTypeId:${identificationTypeId}`)
   ]);
   const liveLinks = links.filter(link => isInForce(link, now));
-  const returnValueOf = new Map(identifications.filter(row => isInForce(row, now)).map(row => [row.facilityId, row.idValue ?? ""]));
-  const facilityIds = new Set([...liveLinks.map(link => link.facilityId), ...returnValueOf.keys()]);
+  const liveReturnRows = identifications.filter(row => isInForce(row, now));
+  const facilityIds = new Set([...liveLinks.map(link => link.facilityId), ...liveReturnRows.map(row => row.facilityId)]);
 
   return [...facilityIds].flatMap(facilityId => {
     const orderValues = liveLinks.filter(link => link.facilityId === facilityId).map(link => link.party?.externalId ?? "");
-    return (orderValues.length ? orderValues : [""]).map(value => ({ key: facilityId, value, returnValue: returnValueOf.get(facilityId) ?? "" }));
+    const returnValues = liveReturnRows.filter(row => row.facilityId === facilityId).map(row => row.idValue ?? "");
+    return (orderValues.length ? orderValues : [""]).flatMap(value =>
+      (returnValues.length ? returnValues : [""]).map(returnValue => ({ key: facilityId, value, returnValue })));
   });
 }
 

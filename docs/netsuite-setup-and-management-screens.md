@@ -671,8 +671,9 @@ Mappings set on other pages:
 - 13 subsidiary: the setup review (4.2). A facility's NetSuite location is also set there.
 - 11 department: the Facilities group sets it, with kind `FACILITY_DEPARTMENT`. One save writes the
   facility's `DEFAULT_DEPARTMENT` link, which orders read, and its `ORDR_ORGN_DPT` identification,
-  which returns read. The Departments page is gone.
-- 11 store customer: the Orders setup, through `PUT netsuite/ordersSetup/locationCustomers`.
+  which returns and order lines read. The Departments page is gone.
+- 11 store customer: the Facilities group, with kind `FACILITY_CUSTOMER`, and the Orders setup,
+  through `PUT netsuite/ordersSetup/locationCustomers`.
 - 24 Store return settings: each store has its own. This page has no store choice.
 
 The warning (step 7) shows only on a mapping to a NetSuite record. A typed value, an OMS facility,

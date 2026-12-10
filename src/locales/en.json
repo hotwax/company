@@ -5307,7 +5307,6 @@
   "NetSuite ship method ID": "NetSuite ship method ID",
   "Tracking number pattern": "Tracking number pattern",
   "NetSuite department": "NetSuite department",
-  "NetSuite customer": "NetSuite customer",
   "Orders and returns hold different ids. Saving one id sets both.": "Orders and returns hold different ids. Saving one id sets both.",
   "NetSuite payment method": "NetSuite payment method",
   "The payment method of each deposit and refund. It is kept on the company payment method of the type.": "The payment method of each deposit and refund. It is kept on the company payment method of the type.",
