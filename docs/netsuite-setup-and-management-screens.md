@@ -625,7 +625,7 @@ means the pick modal of NetSuite records. "Type" means the type box.
 | 8 | Order sources | `ORDER_SOURCE` | Each sales channel | The client's order source field | Pick when the field is a custom list, else type. Today's Sales Channel page already has this layout |
 | 9 | Carriers of NetSuite ship methods | `CARRIER_SHIP_METHOD` | Only the saved mappings. A ship method that a shipment carried but that has no carrier does not show | OMS carrier | The pick modal, listing OMS carriers. The create modal adds a ship method by its id. The save refuses a ship method that no shipment from NetSuite carried |
 | 10 | Tracking number patterns | `CARRIER_TRACKING` | Each saved pattern | OMS carrier | The create modal adds a pattern. The chip's close icon removes it |
-| 11, 12, 15 | Facilities | `FACILITY_TAX_CODE`, `TAX_VARIANCE_ITEM`, `NETSUITE_WAREHOUSE` | Each physical OMS facility | Columns: tax code, tax variance item, ships in NetSuite | Pick, pick, checkbox. Today's Departments page already has this layout |
+| 11, 12, 15 | Facilities | `FACILITY_TAX_CODE`, `TAX_VARIANCE_ITEM`, `NETSUITE_WAREHOUSE`, `FACILITY_LOCATION`, `FACILITY_DEPARTMENT`, `FACILITY_CUSTOMER` | Each physical OMS facility | Columns: tax code, tax variance item, ships in NetSuite, location, department, customer | Pick, pick, checkbox, pick, pick, type. Location, department and customer have no remove: a save changes the id. The department and the customer are kept in two places, one that orders read and one that returns read. The row shows the order value, and the warning "Orders and returns hold different ids. Saving one id sets both." only when both places hold a value and the values differ |
 | 14 | Promotions | `PROMOTION` | Each OMS promotion, by its name and id | NetSuite discount item | Pick, from NetSuite's items |
 | 14 | Tax rates | `TAX_RATE` | Each OMS tax rate, shown with its tax area, tax authority and percentage | NetSuite tax code | Pick |
 | 14 | Tax authorities | `TAX_AUTHORITY` | Each OMS tax authority, by its tax area and party | NetSuite nexus | Type. The connector reads no NetSuite list of nexuses |
@@ -668,11 +668,10 @@ when the connector adds it, with the layout above.
 
 Mappings set on other pages:
 
-- 11 NetSuite location and 13 subsidiary: the setup review (4.2).
-- 11 department: today the Departments page sets only the return department, the facility's
-  `ORDR_ORGN_DPT` identification. The Orders flow reads the facility's `DEFAULT_DEPARTMENT` link.
-  The department mapping save designed in hotwax/mantle-netsuite-connector#925 sets that link, and
-  the Departments page moves to that save (hotwax/company#569, manager decision).
+- 13 subsidiary: the setup review (4.2). A facility's NetSuite location is also set there.
+- 11 department: the Facilities group sets it, with kind `FACILITY_DEPARTMENT`. One save writes the
+  facility's `DEFAULT_DEPARTMENT` link, which orders read, and its `ORDR_ORGN_DPT` identification,
+  which returns read. The Departments page is gone.
 - 11 store customer: the Orders setup, through `PUT netsuite/ordersSetup/locationCustomers`.
 - 24 Store return settings: each store has its own. This page has no store choice.
 
@@ -773,7 +772,7 @@ sends them. Reads of NetSuite's lists are the connector's REST paths. Every save
 | Shop selling facility | `shopifyShops` (`shopifyShopId`, `name`), and `integrationTypeMappings` | `PUT netsuite/mappings`, with the shop's `shopifyShopId` as `omsValueId` |
 | Prices include tax | `shopifyShops` (`shopId`, `name`) with `settings`; the mapping is the `SHPFY_TAX_INCLUSIVE` setting | `PUT netsuite/mappings`, with the shop's OMS `shopId` as `omsValueId`. Not the `shopifyShopId` the shop selling facility sends |
 | Carriers of ship methods, tracking patterns | `integrationTypeMappings` of the kind's type; carriers from `parties` with role `CARRIER`. No GraphQL query lists the ship methods seen on shipments, so a ship method with no carrier does not show | `PUT netsuite/mappings`. A new pattern or ship method is a save of a new value. A ship method no shipment carried is refused |
-| Facilities | `facilities` with `facilityType { facilityTypeId parentTypeId }`, kept by page utility 8; `facilityIdentifications` of the two tax types; `facilityGroupMembers` of group `NETSUITE_FULFILLMENT` | `PUT netsuite/mappings` |
+| Facilities | `facilities` with `facilityType { facilityTypeId parentTypeId }`, kept by page utility 8; `facilityIdentifications` of the two tax types, `ORDR_ORGN_DPT` and `FAC_BLKT_CUST`; `facilityParties` of roles `DEFAULT_DEPARTMENT` and `DEFAULT_B2C_CUSTOMER`, with `party.externalId`, kept when live; the location is the facility's `externalId`; `facilityGroupMembers` of group `NETSUITE_FULFILLMENT` | `PUT netsuite/mappings` |
 | Promotions | `productPromos` (`productPromoId`, `promoName`, `externalId`). The mapping is the promotion's `externalId` | `PUT netsuite/mappings`, with the `productPromoId` as `omsValueId` |
 | Tax rates | `taxAuthorityRateProducts` (`taxAuthorityRateSeqId`, `taxAuthGeoId`, `taxAuthPartyId`, `taxPercentage`, `externalId`). The mapping is the rate's `externalId` | `PUT netsuite/mappings`, with the `taxAuthorityRateSeqId` as `omsValueId` |
 | Tax authorities | `taxAuthorities` (`taxAuthGeoId`, `taxAuthPartyId`, `externalId`). The mapping is the authority's `externalId` | `PUT netsuite/mappings`, with `taxAuthGeoId::taxAuthPartyId` as `omsValueId`, such as `USA_CA::CA_BOE` |

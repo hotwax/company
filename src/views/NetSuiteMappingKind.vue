@@ -211,6 +211,7 @@ const mappedTotal = computed(() => group.value ? mappedCount(group.value, rowVie
 
 function warningText(warning: MappingWarning): string {
   if(warning.type === "duplicate") {return translate("Two mappings hold this value");}
+  if(warning.type === "placesDiffer") {return translate("Orders and returns hold different ids. Saving one id sets both.");}
   if(warning.type === "notChecked") {return translate("Not checked: not an item of these types; check it in NetSuite");}
   const field = translate(NETSUITE_LIST_LABELS[warning.list]);
 

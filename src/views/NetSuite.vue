@@ -383,7 +383,7 @@ function openPaymentMethods() {
 }
 
 function openDepartments() {
-  router.push("/netsuite/departments")
+  router.push("/netsuite/mappings/facilities")
 }
 
 // Product Store modal
