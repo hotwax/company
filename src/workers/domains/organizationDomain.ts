@@ -34,7 +34,7 @@ export function mergeInternalOrganization(
 function fetchRoleRows(ctx: SyncContext, partyId?: string): Promise<Record<string, unknown>[]> {
   return pageAll({
     ctx,
-    url: "admin/organizations",
+    url: "oms/organizations",
     collectionKey: null,
     params: {
       roleTypeId: INTERNAL_ORG_ROLE,

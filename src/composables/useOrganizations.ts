@@ -296,7 +296,7 @@ export async function createOrganization(input: CreateOrganizationInput): Promis
   let completed: keyof typeof PARTIAL_CREATION_MESSAGES | undefined;
   try {
     const partyResponse: any = await api({
-      url: "admin/organizations",
+      url: "oms/organizations",
       method: "post",
       data: {
         partyId,
@@ -308,7 +308,7 @@ export async function createOrganization(input: CreateOrganizationInput): Promis
     completed = "party";
 
     const groupResponse: any = await api({
-      url: `admin/organizations/${encodeURIComponent(partyId)}`,
+      url: `oms/organizations/${encodeURIComponent(partyId)}`,
       method: "post",
       data: { partyId, groupName },
     });
@@ -316,7 +316,7 @@ export async function createOrganization(input: CreateOrganizationInput): Promis
     completed = "partyAndName";
 
     const roleResponse: any = await api({
-      url: `admin/organizations/${encodeURIComponent(partyId)}/roles`,
+      url: `oms/organizations/${encodeURIComponent(partyId)}/roles`,
       method: "post",
       data: { partyId, roleTypeId: INTERNAL_ORGANIZATION_ROLE },
     });
@@ -359,7 +359,7 @@ export async function createOrganization(input: CreateOrganizationInput): Promis
 
 export async function renameOrganization(partyId: string, groupName: string): Promise<void> {
   const response: any = await api({
-    url: `admin/organizations/${encodeURIComponent(partyId)}`,
+    url: `oms/organizations/${encodeURIComponent(partyId)}`,
     method: "post",
     data: { partyId, groupName: groupName.trim() },
   });

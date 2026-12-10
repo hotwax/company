@@ -83,7 +83,7 @@ describe("carrier identity mutations", () => {
   it("renames through the encoded organization route and rejects payload-level errors", async () => {
     await renameCarrier("CARRIER/1", "Carrier One");
     expect(harness.api).toHaveBeenLastCalledWith({
-      url: "admin/organizations/CARRIER%2F1",
+      url: "oms/organizations/CARRIER%2F1",
       method: "post",
       data: { partyId: "CARRIER/1", groupName: "Carrier One" },
     });

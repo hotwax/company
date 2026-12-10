@@ -24,7 +24,7 @@ Paths in this document are relative to `/rest/s1` unless shown otherwise.
 
 | Capability | Supported read | Supported write | Boundary |
 | --- | --- | --- | --- |
-| Carrier identity | `GET oms/shippingGateways/carrierParties` | `POST oms/shippingGateways/carrierParties`; rename with `POST admin/organizations/{partyId}` | No carrier-delete product contract. |
+| Carrier identity | `GET oms/shippingGateways/carrierParties` | `POST oms/shippingGateways/carrierParties`; rename with `POST oms/organizations/{partyId}` | No carrier-delete product contract. |
 | Carrier shipment methods | `GET oms/shippingGateways/carrierShipmentMethods`; nested carrier read and count resources also exist | `POST`, `PUT`, and `DELETE oms/shippingGateways/carrierShipmentMethods` | The assignment key is carrier party, `CARRIER` role, and shipment-method type. |
 | Shipment-method types | `GET oms/shippingGateways/shipmentMethodTypes` | Company uses `POST` and `PUT`; checked-in REST also declares `DELETE` | Deleting a global type is outside the carrier-management product scope. |
 | Carrier-facility associations | `GET oms/shippingGateways/carrierParties/{partyId}/facilities` | `POST` and `PUT oms/facilities/{facilityId}/parties` | Company closes an active date-effective row with `thruDate`; it does not hard-delete history. |

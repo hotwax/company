@@ -155,9 +155,9 @@ describe("organization mutations", () => {
     });
 
     expect(mocks.api.mock.calls.map(([request]) => [request.method, request.url])).toEqual([
-      ["post", "admin/organizations"],
-      ["post", "admin/organizations/NEW_ORG"],
-      ["post", "admin/organizations/NEW_ORG/roles"],
+      ["post", "oms/organizations"],
+      ["post", "oms/organizations/NEW_ORG"],
+      ["post", "oms/organizations/NEW_ORG/roles"],
       ["post", "oms/partyRelationships"],
     ]);
     expect(mocks.api.mock.calls[2][0].data.roleTypeId).toBe("INTERNAL_ORGANIZATIO");

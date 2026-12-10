@@ -296,7 +296,7 @@ only after a mutation.
 
 | Domain | Table | Primary key/indexes | Source |
 | --- | --- | --- | --- |
-| `organization` | `organizations` | `partyId`; indexes on `groupName`, `externalId`, `statusId` | `admin/organizations` role list enriched through bounded-detail fan-out to `oms/parties/{partyId}`, then filtered to `PARTY_GROUP` |
+| `organization` | `organizations` | `partyId`; indexes on `groupName`, `externalId`, `statusId` | `oms/organizations` role list enriched through bounded-detail fan-out to `oms/parties/{partyId}`, then filtered to `PARTY_GROUP` |
 | `organizationRelationship` | `organizationRelationships` | synthetic relationship key; indexes on `partyIdFrom`, `partyIdTo`, `fromDate`, `thruDate` | `oms/partyRelationships` filtered to `SUB_DIVISION` and both internal-organization roles |
 | `facility` | existing `facilities` | existing `facilityId`; add projected `ownerPartyId` | existing `oms/facilities` / `oms/facilities/{id}` |
 
@@ -369,7 +369,7 @@ be split without changing the meaning of existing consumers:
 - a small primary-organization seam owns the `ORGANIZATION_PARTY` system property and resolves its
   organization from the cache.
 - `loadOrganizationPartyId()` remains temporarily as a compatibility wrapper, but reads the system
-  property instead of `admin/organizations?pageSize=1`.
+  property instead of picking the first organization from the role list.
 
 Existing single-organization consumers must continue to use the primary organization until their
 own product requirements say otherwise:
@@ -391,11 +391,12 @@ clearly. It must never rename whichever organization happened to sort first.
 
 | Contract | Current behavior | Use |
 | --- | --- | --- |
-| `GET admin/organizations` | Lists `PartyRole`; supports `roleTypeId` filtering but does not return names | Existing primary lookup only; insufficient for a list screen |
-| `POST admin/organizations` | Creates `Party` | One step of organization creation |
-| `GET admin/organizations/{partyId}` | Reads `PartyGroup` | Existing name lookup |
-| `POST admin/organizations/{partyId}` | Stores `PartyGroup` | Rename/name step |
-| `POST admin/organizations/{partyId}/roles` | Creates/stores `PartyRole` | Add internal-organization role |
+| `GET oms/organizations` | Lists `PartyRole`; supports `roleTypeId` filtering but does not return names | Existing primary lookup only; insufficient for a list screen |
+| `POST oms/organizations` | Creates `Party` | One step of organization creation |
+| `GET oms/organizations/{partyId}` | Reads `PartyGroup` and its optional accounting base currency | Organization detail and name lookup |
+| `POST oms/organizations/{partyId}` | Stores `PartyGroup` | Rename/name step |
+| `GET oms/organizations/{partyId}/roles` | Lists the roles assigned to this party | Existing role lookup |
+| `POST oms/organizations/{partyId}/roles` | Creates `PartyRole` | Add internal-organization role |
 | `GET/POST/PUT oms/partyRelationships` | Lists, creates, and updates dated relationships | Hierarchy read and primitive writes |
 | `PUT oms/facilities/{facilityId}` | Primitive `Facility` update, including `ownerPartyId` | Existing low-level capability; insufficient business guardrails by itself |
 | `GET oms/facilities` | Lists `FacilityAndType`, including all `Facility` fields | Cached facility snapshot |
@@ -409,7 +410,7 @@ the existing entity APIs cannot provide:
 1. **Joined organization read optimization.** Change or add a list resource backed by
    `co.hotwax.party.party.PartyNameAndRoleDetail`, filtered to
    `partyTypeId=PARTY_GROUP` and `roleTypeId=INTERNAL_ORGANIZATIO`. This avoids one name request per
-   organization. If `admin/organizations` is enriched in place, existing `partyId` and
+   organization. If `oms/organizations` is enriched in place, existing `partyId` and
    `roleTypeId` fields must remain compatible.
 2. **Complete organization detail optimization.** A single detail response could include the
    `Party` fields needed by the screen (`partyTypeId`, `externalId`, `statusId`) plus

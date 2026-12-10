@@ -358,7 +358,7 @@ export function useOrganization() {
           return primaryOrgId;
         }
         const resp: any = await api({
-          url: "admin/organizations",
+          url: "oms/organizations",
           method: "get",
           params: { roleTypeId: "INTERNAL_ORGANIZATIO", pageSize: 1 },
         });
@@ -381,7 +381,7 @@ export function useOrganization() {
    * `partyId` and `roleTypeId` — verified live — so the name has to come from the by-id route.
    * They are sequenced here rather than left to the caller, which is what previously went wrong:
    * the store read a partyId that another module was expected to have populated, and once that
-   * prefetch went away it issued `admin/organizations/?partyId=` and silently returned nothing.
+   * prefetch went away it issued a by-ID request with an empty party ID and silently returned nothing.
    */
   async function loadCompany(): Promise<Record<string, any>> {
     if (Object.keys(organizationCompany.value).length) return organizationCompany.value;
@@ -392,7 +392,7 @@ export function useOrganization() {
         const partyId = await loadOrganizationPartyId();
         if (!partyId) throw new Error("No internal organization is configured.");
         const resp: any = await api({
-          url: `admin/organizations/${encodeURIComponent(partyId)}`,
+          url: `oms/organizations/${encodeURIComponent(partyId)}`,
           method: "get",
           params: { partyId },
         });
@@ -427,14 +427,14 @@ export function useOrganization() {
       const groupName = payload.groupName?.trim() || "Default Company";
 
       const existingOrganizationResp: any = await api({
-        url: `admin/organizations/${partyId}`,
+        url: `oms/organizations/${partyId}`,
         method: "get",
         params: { partyId },
       });
 
       if (commonUtil.hasError(existingOrganizationResp)) {
         const partyResp: any = await api({
-          url: "admin/organizations",
+          url: "oms/organizations",
           method: "post",
           data: { partyId, partyTypeId: "PARTY_GROUP" },
         });
@@ -442,7 +442,7 @@ export function useOrganization() {
       }
 
       const partyGroupResp: any = await api({
-        url: `admin/organizations/${partyId}`,
+        url: `oms/organizations/${partyId}`,
         method: "post",
         data: { partyId, groupName },
       });
@@ -450,7 +450,7 @@ export function useOrganization() {
 
       for (const roleTypeId of DEFAULT_COMPANY_ROLE_TYPE_IDS) {
         const roleResp: any = await api({
-          url: `admin/organizations/${partyId}/roles`,
+          url: `oms/organizations/${partyId}/roles`,
           method: "post",
           data: { partyId, roleTypeId },
         });

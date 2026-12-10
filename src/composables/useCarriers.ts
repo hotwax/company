@@ -419,7 +419,7 @@ export async function renameCarrier(partyId: string, groupName: string): Promise
   const trimmedName = groupName.trim();
   if(!trimmedName) {throw new Error("Carrier name is required.");}
   const response: any = await api({
-    url: `admin/organizations/${encodeURIComponent(partyId)}`,
+    url: `oms/organizations/${encodeURIComponent(partyId)}`,
     method: "post",
     data: { partyId, groupName: trimmedName },
   });
