@@ -215,7 +215,7 @@ The statuses:
   York store. NetSuite says US stores (2) owns it. The Customer Success Manager picks "Use
   NetSuite".
 - Cannot save: a rule stops the save, such as two OMS organizations holding one NetSuite id. The
-  row says why, and the fix is by hand.
+  row says why. The fix is by hand, or by saving a company on the Subsidiaries tab.
 
 What each section shows. A role says what an organization is. Internal Organization means one of
 the client's own.
@@ -223,7 +223,7 @@ the client's own.
 | Section | From NetSuite | In the OMS now | What Company proposes | The choice |
 |---|---|---|---|---|
 | Subsidiaries | Name, id, parent, active or not | The organization with that subsidiary id, and its parent | An organization with the roles Internal Organization and Subsidiary, placed in the company tree. A company with companies under it also has the role Parent Organization. An accounting-only subsidiary is marked "Skipped" | Which subsidiaries the client uses |
-| Locations | Name, id, subsidiary, active or not | The OMS location with that NetSuite id, and its owner | The owner is the organization of the location's subsidiary | Which OMS location it is, when none has its id |
+| Locations | Name, id, subsidiary, active or not | The OMS location with that NetSuite id, and its owner | The owner is the organization of the location's subsidiary | Which NetSuite location an OMS location is, when it has no NetSuite id |
 | Departments | Name, id, active or not | The organization with that department id | An organization with the roles Internal Organization and Department, under its company | "Use NetSuite" makes or fixes the department organization. A store's own department is set on the Mapping page, Facilities group |
 | Location sharing | The originating company, the inventory company, the locations that may ship, and the locations that may take returns | Nothing | Nothing. Save does not change it | None. The Customer Success Manager reviews each pair |
 

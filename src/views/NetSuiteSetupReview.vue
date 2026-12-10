@@ -105,8 +105,7 @@
               <ion-item v-for="subsidiary in shownSubsidiariesUnused" :key="subsidiary.subsidiaryId" :data-testid="`netsuite-review-subsidiary-${subsidiary.subsidiaryId}`">
                 <ion-label class="ion-text-wrap">
                   {{ translate("{name} ({id})", { name: subsidiary.name, id: subsidiary.subsidiaryId }) }}
-                  <p v-if="waitsForParent(subsidiary)">{{ refusalText(subsidiary.refusals[0], true) }}</p>
-                  <p v-else>{{ translate(subsidiary.isElimination === "Y" ? "Exists only for accounting." : "Inactive in NetSuite.") }}</p>
+                  <p>{{ translate(subsidiary.isElimination === "Y" ? "Exists only for accounting." : "Inactive in NetSuite.") }}</p>
                 </ion-label>
               </ion-item>
             </ion-list>
@@ -445,7 +444,7 @@ import {
   NETSUITE_REVIEW_DEPARTMENTS_DOMAIN, NETSUITE_REVIEW_LOCATIONS_DOMAIN, NETSUITE_REVIEW_SHARING_DOMAIN, NETSUITE_SUBSIDIARIES_DOMAIN,
 } from "@/config/appSyncConfig";
 import {
-  REFUSAL_REASONS, REVIEW_STATUS_COLORS, REVIEW_STATUS_LABELS, bySequence, refusalText, reviewStatus, useNetSuiteSetupReview, useNetSuiteSetupReviewSave, useReviewText, waitsForParent,
+  REFUSAL_REASONS, REVIEW_STATUS_COLORS, REVIEW_STATUS_LABELS, bySequence, refusalText, reviewStatus, useNetSuiteSetupReview, useNetSuiteSetupReviewSave, useReviewText,
 } from "@/composables/useNetSuiteSetupReview";
 import SelectNetSuiteRecordModal from "@/components/netsuite-setup-review/SelectNetSuiteRecordModal.vue";
 import router from "@/router";

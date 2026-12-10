@@ -37,7 +37,7 @@ interface CheckedRow {
 const byNumericId = (field: string) => (first: any, second: any) => Number(first[field]) - Number(second[field]);
 export const bySequence = (first: any, second: any) => first.sequence - second.sequence;
 const hasRefusal = (row: CheckedRow, reasons: string[]) => row.refusals.some((refusal) => reasons.includes(refusal.reason));
-export const waitsForParent = (row: CheckedRow) => row.refusals.length > 0 && row.refusals.every((refusal) => refusal.reason === "PARENT_NOT_SET_UP");
+const waitsForParent = (row: CheckedRow) => row.refusals.length > 0 && row.refusals.every((refusal) => refusal.reason === "PARENT_NOT_SET_UP");
 const isSaveable = (row: CheckedRow) => row.changes.length > 0 || waitsForParent(row);
 const sameName = (first?: string, second?: string) => (first ?? "").trim().toLowerCase() === (second ?? "").trim().toLowerCase();
 
@@ -139,7 +139,7 @@ export function useNetSuiteSetupReview() {
       differs.push(...released);
       waiting = waiting.filter((row: any) => !released.includes(row));
     }
-    byHand.push(...waiting.filter((row: any) => byHand.some((other: any) => other.subsidiaryId === row.parentId)));
+    byHand.push(...waiting);
     const matching = rows.filter((row: any) => !row.changes.length && !row.refusals.length);
     const unused = rows.filter((row: any) => !differs.includes(row) && !byHand.includes(row) && !matching.includes(row));
     return { differs: differs.sort(byNumericId("subsidiaryId")), byHand: byHand.sort(byNumericId("subsidiaryId")), unused, matching };
