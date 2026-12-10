@@ -153,7 +153,7 @@ import {
   type MappingGroup,
   type MappingRowView,
   type MappingWarning,
-  type MatchedValueKind,
+  type MappingKind,
   type NetSuiteListName,
   type NetSuiteRecord,
   type ValueSetter
@@ -173,11 +173,11 @@ const {
   fetchCarriers,
   askReason,
   askValueAndReason,
-  saveMatchedValue
+  saveMapping
 } = useNetSuiteMappings();
 const { records: facilityRecords } = useFacilities();
 
-const kinds = ref<MatchedValueKind[]>([]);
+const kinds = ref<MappingKind[]>([]);
 const group = ref<MappingGroup>();
 const groupData = ref<GroupData>();
 const listRecords = shallowRef<Partial<Record<NetSuiteListName, NetSuiteRecord[]>>>({});
@@ -412,8 +412,8 @@ async function pickedValue(setter: ValueSetter, column: MappingColumn, row: Mapp
   return pickFacility(row, current);
 }
 
-async function save(row: MappingRowView, column: MappingColumn, matchedValue: string, changeReason: string): Promise<boolean> {
-  const saved = await saveMatchedValue({ kindId: column.kindId, omsValueId: row.id, matchedValue, changeReason });
+async function save(row: MappingRowView, column: MappingColumn, mappingValue: string, changeReason: string): Promise<boolean> {
+  const saved = await saveMapping({ kindId: column.kindId, omsValueId: row.id, mappingValue, changeReason });
   if(saved) {await reloadRows();}
 
   return saved;
@@ -428,12 +428,12 @@ async function requestChange(row: MappingRowView, column: MappingColumn, current
   if(!picked || picked === current) {return undefined;}
   const changeReason = await askReason();
 
-  return changeReason ? { matchedValue: picked, changeReason } : undefined;
+  return changeReason ? { mappingValue: picked, changeReason } : undefined;
 }
 
 async function editCell(row: MappingRowView, column: MappingColumn) {
   const change = await requestChange(row, column, row.cells[column.kindId].value);
-  if(change) {await save(row, column, change.matchedValue, change.changeReason);}
+  if(change) {await save(row, column, change.mappingValue, change.changeReason);}
 }
 
 async function removeCell(row: MappingRowView, column: MappingColumn) {
@@ -468,7 +468,7 @@ async function createMapping() {
   if(!create) {return;}
   const changeReason = await askReason();
   if(!changeReason) {return;}
-  const saved = await saveMatchedValue({ kindId: create.kindId, omsValueId: createValue.value.trim(), matchedValue: createCarrierId.value, changeReason });
+  const saved = await saveMapping({ kindId: create.kindId, omsValueId: createValue.value.trim(), mappingValue: createCarrierId.value, changeReason });
   if(!saved) {return;}
   closeCreateModal();
   await reloadRows();
