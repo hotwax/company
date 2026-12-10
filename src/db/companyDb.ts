@@ -40,20 +40,6 @@ const COMPANY_SEED_TABLES = [
 
 export const companyDb = defineAppDb({
   suffix: "CompanyDB",
-  // v2: added the two shopifyLocationInventory* stores.
-  // v3: main's inventory ledger, fulfillment sync and Shopify location re-key (`shopId|facilityId`).
-  //     Every `eventTypeId` also gained an `SIE_` prefix, so pre-release ledger rows must not survive.
-  // v4: restored fields screens read (seed tables and several own tables), re-keyed
-  //     facilityIdentifications on fromDate and shopifyTransferPending on its artifact.
-  // v5: re-keyed enumGroupMembers on fromDate, so an expired membership and its re-added
-  //     replacement are two rows rather than one.
-  // v6: added dataManagerErrorRecords (the DataManager error files ShopifySyncDB used to hold).
-  // v7: inventoryChannels gained channelTypeEnumId (physical, pre-order, back-order) and both
-  //     inventory ledgers gained resetInventoryLevel (Y = an absolute quantity, not a delta);
-  //     added productStoreFacilityPurposes (the stores' pre-order and back-order parking).
-  // v8: added shopifyMetafieldAdjustments (inventory events that carry only a metafield revision).
-  // v9: added documentTemplates (packing slip and pick list templates, fetched when opened).
-  // v10: documentTemplates gained sourceParameter (what a document type prints from).
   version: 29,
   schema: mergeSchemas(commonSchema.pick([...COMPANY_SEED_TABLES]), companySchema),
 });
