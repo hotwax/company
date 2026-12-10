@@ -26,6 +26,8 @@ const ProductStoreDetails = () => import("@/views/ProductStoreDetails.vue")
 const ProductStore = () => import("@/views/ProductStore.vue")
 const NetSuite = () => import("@/views/NetSuite.vue")
 const NetSuiteSyncMonitor = () => import("@/views/NetSuiteSyncMonitor.vue")
+const NetSuiteMappings = () => import("@/views/NetSuiteMappings.vue")
+const NetSuiteMappingKind = () => import("@/views/NetSuiteMappingKind.vue")
 const Carriers = () => import("@/views/Carriers.vue")
 const CreateCarrier = () => import("@/views/CreateCarrier.vue")
 const CarrierShipmentMethods = () => import("@/views/CarrierShipmentMethods.vue")
@@ -193,6 +195,8 @@ const routes: Array<RouteRecordRaw> = [
   { path: "/netsuite/sales-channel", name: "SalesChannel", component: SalesChannel, beforeEnter: authGuard },
   { path: "/netsuite/departments", name: "Departments", component: Departments, beforeEnter: authGuard },
   { path: "/netsuite/sync-monitor", name: "NetSuiteSyncMonitor", component: NetSuiteSyncMonitor, beforeEnter: authGuard },
+  { path: "/netsuite/mappings", name: "NetSuiteMappings", component: NetSuiteMappings, beforeEnter: authGuard },
+  { path: "/netsuite/mappings/:groupId", name: "NetSuiteMappingKind", component: NetSuiteMappingKind, props: true, beforeEnter: authGuard },
   {
     path: "/create-product-store",
     name: "CreateProductStore",

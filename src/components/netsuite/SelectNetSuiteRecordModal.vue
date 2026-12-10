@@ -23,7 +23,7 @@
 
     <ion-list v-if="filteredRecords.length">
       <ion-radio-group :value="pickedId" @ion-change="pickedId = $event.detail.value">
-        <ion-item v-for="record in filteredRecords" :key="record.id">
+        <ion-item v-for="record in visibleRecords" :key="record.id">
           <ion-radio :value="record.id">
             <ion-label>
               {{ record.name }}
@@ -32,6 +32,12 @@
           </ion-radio>
         </ion-item>
       </ion-radio-group>
+
+      <ion-item v-if="filteredRecords.length > maxVisible" lines="none">
+        <ion-button fill="clear" @click="maxVisible += RECORDS_PER_PAGE">
+          {{ translate("Show more ({count} remaining)", { count: filteredRecords.length - maxVisible }) }}
+        </ion-button>
+      </ion-item>
     </ion-list>
     <div v-else class="empty-state">
       <p>{{ translate("No NetSuite records found") }}</p>
@@ -47,7 +53,7 @@
 
 <script setup lang="ts">
 import { IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonItem, IonLabel, IonList, IonRadio, IonRadioGroup, IonSearchbar, IonTitle, IonToolbar, modalController } from "@ionic/vue";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { closeOutline, saveOutline } from "ionicons/icons";
 import type { PropType } from "vue";
 import { translate } from "@common";
@@ -76,8 +82,11 @@ const props = defineProps({
   bannerColor: { type: String, default: "medium" },
 });
 
+const RECORDS_PER_PAGE = 100;
+
 const queryString = ref("");
 const pickedId = ref(props.currentId);
+const maxVisible = ref(RECORDS_PER_PAGE);
 
 const activeRecords = computed(() => props.records.filter((record) => !record.isInactive));
 
@@ -88,6 +97,12 @@ const filteredRecords = computed(() => {
   return activeRecords.value.filter((record) =>
     record.id.toLowerCase().includes(query) ||
     record.name.toLowerCase().includes(query));
+});
+
+const visibleRecords = computed(() => filteredRecords.value.slice(0, maxVisible.value));
+
+watch(queryString, () => {
+  maxVisible.value = RECORDS_PER_PAGE;
 });
 
 const closeModal = () => {
