@@ -33,7 +33,7 @@ export type ValueSetter =
   | { type: "carrier" }
   | { type: "checkbox" };
 
-export type StoredAs = "mappingRows" | "shopSetting" | "warehouseGroup" | { facilityIdentification: string };
+export type StoredAs = "mappingRows" | "shopSetting" | "warehouseGroup" | "promotionItem" | "taxRateCode" | "taxAuthorityNexus" | "productItem" | { facilityIdentification: string };
 
 export type RowSource =
   | "shipmentMethodTypes"
@@ -44,7 +44,11 @@ export type RowSource =
   | "shopsByShopId"
   | "kindKeys"
   | "savedMappings"
-  | "physicalFacilities";
+  | "physicalFacilities"
+  | "promotions"
+  | "taxRates"
+  | "taxAuthorities"
+  | "serviceProducts";
 
 export interface MappingColumn {
   kindId: string;
@@ -52,6 +56,7 @@ export interface MappingColumn {
   setter: ValueSetter;
   storedAs: StoredAs;
   optional?: boolean;
+  noRemove?: boolean;
   rowSetters?: Record<string, ValueSetter>;
 }
 
@@ -121,7 +126,8 @@ export interface MappingRowView extends OmsRow {
 
 export type MappingWarning =
   | { type: "duplicate" }
-  | { type: "inactive" | "gone"; list: NetSuiteListName; id: string };
+  | { type: "inactive" | "gone"; list: NetSuiteListName; id: string }
+  | { type: "notChecked" };
 
 export const EXCLUDED_KIND_IDS = ["STORE_RETURN_SETTING"];
 
@@ -233,6 +239,42 @@ export const MAPPING_GROUPS: MappingGroup[] = [
     rowSets: [{ source: "physicalFacilities", kindIds: ["FACILITY_TAX_CODE", "TAX_VARIANCE_ITEM", "NETSUITE_WAREHOUSE"] }]
   },
   {
+    groupId: "promotions",
+    title: "Promotions",
+    intro: "Map promotions to NetSuite discount items",
+    detail: "The discount line of each promotion on a sales order.",
+    searchPlaceholder: "Search promotions",
+    columns: [{ kindId: "PROMOTION", field: "NetSuite discount item", setter: pick("items"), storedAs: "promotionItem" }],
+    rowSets: [{ source: "promotions", kindIds: ["PROMOTION"] }]
+  },
+  {
+    groupId: "tax-rates",
+    title: "Tax rates",
+    intro: "Map tax rates to NetSuite tax codes",
+    detail: "The tax code of each tax rate, shown with its tax area, tax authority and percentage.",
+    searchPlaceholder: "Search tax rates",
+    columns: [{ kindId: "TAX_RATE", field: "NetSuite tax code", setter: pick("taxCodes"), storedAs: "taxRateCode" }],
+    rowSets: [{ source: "taxRates", kindIds: ["TAX_RATE"] }]
+  },
+  {
+    groupId: "tax-authorities",
+    title: "Tax authorities",
+    intro: "Map tax authorities to NetSuite nexuses",
+    detail: "The NetSuite nexus of each tax authority, by its tax area and party.",
+    searchPlaceholder: "Search tax authorities",
+    columns: [{ kindId: "TAX_AUTHORITY", field: "NetSuite nexus", setter: typed, storedAs: "taxAuthorityNexus" }],
+    rowSets: [{ source: "taxAuthorities", kindIds: ["TAX_AUTHORITY"] }]
+  },
+  {
+    groupId: "service-product-items",
+    title: "Service product items",
+    intro: "Map service products to NetSuite items",
+    detail: "The item on each line that is a charge or a credit, not a piece. A mapping can be changed, not removed.",
+    searchPlaceholder: "Search service products",
+    columns: [{ kindId: "SERVICE_PRODUCT_ITEM", field: "NetSuite item", setter: pick("items"), storedAs: "productItem", noRemove: true }],
+    rowSets: [{ source: "serviceProducts", kindIds: ["SERVICE_PRODUCT_ITEM"] }]
+  },
+  {
     groupId: "gift-card-items",
     title: "Gift card items",
     intro: "Map gift cards to NetSuite items",
@@ -341,6 +383,9 @@ export const groupsOfKinds = (kinds: MatchedValueKind[]): MappingGroup[] => {
 
 export const isLive = (row: { thruDate?: string | null }, now: number): boolean => !row.thruDate || Date.parse(row.thruDate) > now;
 
+export const isInForce = (row: { fromDate?: string | null; thruDate?: string | null }, now: number): boolean =>
+  (!row.fromDate || Date.parse(row.fromDate) <= now) && isLive(row, now);
+
 export const isPhysicalFacility = (facility: { facilityTypeId: string; facilityType?: { parentTypeId?: string | null } | null }): boolean =>
   facility.facilityTypeId !== "VIRTUAL_FACILITY" && facility.facilityType?.parentTypeId !== "VIRTUAL_FACILITY";
 
@@ -381,7 +426,8 @@ export const warningsOf = (group: MappingGroup, row: MappingRowView, lists: Part
     const list = lists[setter.list];
     if(!list) {continue;}
     const record = list.get(cell.value);
-    if(!record) {warnings.push({ type: "gone", list: setter.list, id: cell.value });}
+    if(!record && setter.list === "items") {warnings.push({ type: "notChecked" });}
+    else if(!record) {warnings.push({ type: "gone", list: setter.list, id: cell.value });}
     else if(record.isInactive) {warnings.push({ type: "inactive", list: setter.list, id: cell.value });}
   }
 
