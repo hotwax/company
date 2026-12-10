@@ -718,22 +718,6 @@ export const companySchema = defineSchema({
     },
   }),
 
-  netSuiteReviewSubsidiaries: defineEntity({
-    primaryKey: "subsidiaryId",
-    fields: {
-      subsidiaryId: "text",
-      name: "text",
-      parentId: "text",
-      isElimination: "text",
-      isInactive: "text",
-      partyId: "text",
-      expectedParentPartyId: "text",
-      currentParentPartyIds: "structured",
-      reviewStatus: "text",
-      differences: "structured",
-    },
-  }),
-
   netSuiteReviewLocations: defineEntity({
     primaryKey: "netSuiteLocationId",
     fields: {
@@ -741,10 +725,6 @@ export const companySchema = defineSchema({
       name: "text",
       subsidiaryId: "text",
       isInactive: "text",
-      expectedOwnerPartyId: "text",
-      facilities: "structured",
-      reviewStatus: "text",
-      warnings: "structured",
     },
   }),
 
@@ -755,29 +735,36 @@ export const companySchema = defineSchema({
       facilityName: "text",
       externalId: "text",
       ownerPartyId: "text",
-      problem: "text",
+      facilityTypeId: "text",
+      facilityType: "structured",
+      targetOwnerPartyId: "text",
+      changes: "structured",
+      refusals: "structured",
+      lastChange: "structured",
     },
   }),
 
   netSuiteReviewDepartments: defineEntity({
-    primaryKey: "departmentId",
+    primaryKey: "netSuiteDepartmentId",
     fields: {
-      departmentId: "text",
+      netSuiteDepartmentId: "text",
       name: "text",
-      subsidiaryIds: "structured",
-      companySubsidiaryIds: "structured",
       isInactive: "text",
-      parties: "structured",
-      reviewStatus: "text",
+      organizationPartyIds: "structured",
+      companyPartyIds: "structured",
+      changes: "structured",
+      refusals: "structured",
+      groupName: "text",
+      lastChange: "structured",
     },
   }),
 
-  netSuiteReviewUnknownDepartments: defineEntity({
+  netSuiteReviewDepartmentParties: defineEntity({
     primaryKey: "partyId",
     fields: {
       partyId: "text",
-      groupName: "text",
       externalId: "text",
+      groupName: "text",
     },
   }),
 
@@ -815,9 +802,12 @@ export const companySchema = defineSchema({
       currencyId: "text",
       isElimination: "text",
       isInactive: "text",
-      partyId: "text",
-      status: "text",
-      locationCount: "count",
+      sequence: "count",
+      organizationPartyIds: "structured",
+      changes: "structured",
+      refusals: "structured",
+      groupName: "text",
+      lastChange: "structured",
     },
   }),
 
@@ -825,8 +815,8 @@ export const companySchema = defineSchema({
     primaryKey: "partyId",
     fields: {
       partyId: "text",
-      locations: [{ facilityId: "text", facilityName: "text", externalId: "text" }],
-      stores: [{ productStoreId: "text", storeName: "text", locationCount: "count" }],
+      locations: [{ facilityId: "text", facilityName: "text", externalId: "text", facilityTypeId: "text", parentTypeId: "text" }],
+      storeFacilities: [{ productStoreId: "text", storeName: "text", facilityId: "text" }],
     },
   }),
 
