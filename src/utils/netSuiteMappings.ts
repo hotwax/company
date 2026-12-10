@@ -399,10 +399,8 @@ export const groupsOfKinds = (kinds: MappingKind[]): MappingGroup[] => {
     .map(entry => entry.group);
 };
 
-export const isLive = (row: { thruDate?: string | null }, now: number): boolean => !row.thruDate || Date.parse(row.thruDate) > now;
-
 export const isInForce = (row: { fromDate?: string | null; thruDate?: string | null }, now: number): boolean =>
-  (!row.fromDate || Date.parse(row.fromDate) <= now) && isLive(row, now);
+  (!row.fromDate || Date.parse(row.fromDate) <= now) && (!row.thruDate || Date.parse(row.thruDate) > now);
 
 export const isPhysicalFacility = (facility: { facilityTypeId: string; facilityType?: { parentTypeId?: string | null } | null }): boolean =>
   facility.facilityTypeId !== "VIRTUAL_FACILITY" && facility.facilityType?.parentTypeId !== "VIRTUAL_FACILITY";
