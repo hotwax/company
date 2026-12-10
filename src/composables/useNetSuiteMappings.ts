@@ -199,8 +199,8 @@ async function storedEntriesOf(column: MappingColumn, kind: MappingKind | undefi
     return rows.map(row => ({ key: row.shopId, value: row.settingValue ?? "" }));
   }
   if(column.storedAs === "warehouseGroup") {
-    const rows = await allNodes("facilityGroupMembers", "facilityId thruDate", `facilityGroupId:${NETSUITE_FULFILLMENT_GROUP_ID}`);
-    return rows.filter(row => isLive(row, now)).map(row => ({ key: row.facilityId, value: "Y" }));
+    const rows = await allNodes("facilityGroupMembers", "facilityId fromDate thruDate", `facilityGroupId:${NETSUITE_FULFILLMENT_GROUP_ID}`);
+    return rows.filter(row => isInForce(row, now)).map(row => ({ key: row.facilityId, value: "Y" }));
   }
   const rows = await allNodes("facilityIdentifications", "facilityId idValue thruDate", `facilityIdenTypeId:${column.storedAs.facilityIdentification}`);
 
