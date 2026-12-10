@@ -619,9 +619,9 @@ means the pick modal of NetSuite records. "Type" means the type box.
 | 4 | Return item statuses | `INVENTORY_STATUS` | Each return item status: available, returned, not returned | NetSuite inventory status | Pick |
 | 5 | Damage locations | `DAMAGE_LOCATION` | Each return reason | NetSuite location | Pick |
 | 6 | Shop selling facility | `SHOP_FACILITY` | Each Shopify shop | OMS facility | The facility picker, one choice |
-| 7 | Prices include tax | `SHOP_TAX_INCLUSIVE` | Each Shopify shop | Yes or no | Checkbox |
+| 7 | Prices include tax | `SHOP_TAX_INCLUSIVE` | Each Shopify shop, by its OMS `shopId` | Yes or no | Checkbox |
 | 8 | Order sources | `ORDER_SOURCE` | Each sales channel | The client's order source field | Pick when the field is a custom list, else type. Today's Sales Channel page already has this layout |
-| 9 | Carriers of NetSuite ship methods | `CARRIER_SHIP_METHOD` | Each saved mapping. A ship method shows only after a shipment from NetSuite has carried it | OMS carrier | The pick modal, listing OMS carriers. A new ship method is added with the create modal |
+| 9 | Carriers of NetSuite ship methods | `CARRIER_SHIP_METHOD` | Only the saved mappings. A ship method that a shipment carried but that has no carrier does not show | OMS carrier | The pick modal, listing OMS carriers. The create modal adds a ship method by its id. The save refuses a ship method that no shipment from NetSuite carried |
 | 10 | Tracking number patterns | `CARRIER_TRACKING` | Each saved pattern | OMS carrier | The create modal adds a pattern. The chip's close icon removes it |
 | 11, 12, 15 | Facilities | `FACILITY_TAX_CODE`, `TAX_VARIANCE_ITEM`, `NETSUITE_WAREHOUSE` | Each physical OMS facility | Columns: tax code, tax variance item, ships in NetSuite | Pick, pick, checkbox. Today's Departments page already has this layout |
 | 16 | Gift card items | `GIFT_CARD_ITEM` | Two rows: Shopify gift card, other gift card | NetSuite item | Pick |
@@ -639,14 +639,20 @@ Return settings rows, by what the setting holds:
 - Yes or no, such as "Store credit on memo": checkbox.
 - Text, a NetSuite field id or a mapping tree's root node id: the type box.
 
-The Mappings list shows the kinds the connector has. Rows 14 (discounts and tax), 17 (service
-product items) and 18 (transfer statuses) of matched-value-kinds.md are not connector kinds yet.
-Each joins the list when the connector adds it, with the layout above.
+The Mappings list shows the kinds the connector has, except `STORE_RETURN_SETTING`. That kind is
+kept for each store, and its save needs a store. This page has no store choice, so the list leaves
+it out. Rows 14 (discounts and tax), 17 (service product items) and 18 (transfer statuses) of
+matched-value-kinds.md are not connector kinds yet. Each joins the list when the connector adds
+it, with the layout above.
 
 Mappings set on other pages:
 
 - 11 NetSuite location and 13 subsidiary: the setup review (4.2).
-- 11 department and store customer: the Departments page and the Orders setup.
+- 11 department: today the Departments page sets only the return department, the facility's
+  `ORDR_ORGN_DPT` identification. The Orders flow reads the facility's `DEFAULT_DEPARTMENT` link.
+  The department mapping save designed in hotwax/mantle-netsuite-connector#925 sets that link, and
+  the Departments page moves to that save (hotwax/company#569, manager decision).
+- 11 store customer: the Orders setup, through `PUT netsuite/ordersSetup/locationCustomers`.
 - 24 Store return settings: each store has its own. This page has no store choice.
 
 The warning (step 7) shows only on a mapping to a NetSuite record. A typed value, an OMS facility,
@@ -743,10 +749,10 @@ sends them. Reads of NetSuite's lists are the connector's REST paths. Every save
 | Order sources | `enumerations` of type `ORDER_SALES_CHANNEL`, and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
 | Return item statuses | `statusItems` of type `INV_SERIALIZED_STTS`, and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
 | Kinds of fixed keys: "Fulfilled by Shopify", gift card items, tax codes, default damage location, price level, sales order form, return settings | The kind's `keys` (`valueKey`, `description`), and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
-| Shop selling facility | `shopifyShops` (`shopifyShopId`, `name`), and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
-| Prices include tax | `shopifyShops` with `settings`; the mapping is the `SHPFY_TAX_INCLUSIVE` setting | `PUT netsuite/matchedValues` |
-| Carriers of ship methods, tracking patterns | `integrationTypeMappings` of the kind's type; carriers from `parties` with role `CARRIER` | `PUT netsuite/matchedValues`. A new pattern or ship method is a save of a new value |
-| Facilities | `facilities` with `facilityType`, kept when not virtual; `facilityIdentifications` of the two tax types; `facilityGroupMembers` of group `NETSUITE_FULFILLMENT` | `PUT netsuite/matchedValues` |
+| Shop selling facility | `shopifyShops` (`shopifyShopId`, `name`), and `integrationTypeMappings` | `PUT netsuite/matchedValues`, with the shop's `shopifyShopId` as `omsValueId` |
+| Prices include tax | `shopifyShops` (`shopId`, `name`) with `settings`; the mapping is the `SHPFY_TAX_INCLUSIVE` setting | `PUT netsuite/matchedValues`, with the shop's OMS `shopId` as `omsValueId`. Not the `shopifyShopId` the shop selling facility sends |
+| Carriers of ship methods, tracking patterns | `integrationTypeMappings` of the kind's type; carriers from `parties` with role `CARRIER`. No GraphQL query lists the ship methods seen on shipments, so a ship method with no carrier does not show | `PUT netsuite/matchedValues`. A new pattern or ship method is a save of a new value. A ship method no shipment carried is refused |
+| Facilities | `facilities` with `facilityType { facilityTypeId parentTypeId }`, kept by page utility 8; `facilityIdentifications` of the two tax types; `facilityGroupMembers` of group `NETSUITE_FULFILLMENT` | `PUT netsuite/matchedValues` |
 | Payment methods | The company payment methods, read through kind `PAYMENT_METHOD` when connector #906 adds it | The save #906 names |
 | Pick modal, NetSuite records | REST `netsuite/shipMethods`, `paymentMethods`, `inventoryStatuses`, `items`, `taxCodes`, `priceLevels`, `departments`, and `customListValues` with the client's list id. Locations: `netsuite/setupReview/locations` today, a plain list after connector #925. Each row gives id, name and whether it is inactive | None |
 | Pick modal, OMS records | Carriers: `parties` with role `CARRIER`. Products: `products` | None |
@@ -767,6 +773,9 @@ Page utilities. The page works these out from the rows it read. No connector rea
    "Fulfilled by Shopify" shares its type with the shipping method line tags.
 7. Two mapping rows with one key: the row shows the warning "Two mappings hold this value". The
    connector refuses a save of that value until one is removed. This page does not remove it.
+8. Physical facilities: the Facilities kind lists a facility only when its `facilityTypeId` and
+   its type's `parentTypeId` are both other than `VIRTUAL_FACILITY`. This is the test of the
+   connector's `NetSuitePhysicalFacilityView`. The save refuses any other facility.
 
 #### Left for the product owner
 
@@ -777,6 +786,8 @@ Page utilities. The page works these out from the rows it read. No connector rea
   tool makes one today.
 - Where kind 24, Store return settings, is set, since this page has no store choice.
 - Where the page finds the client's custom list id for order sources.
+- A GraphQL list of the ship methods seen on shipments. With it, kind 9 lists every ship method a
+  shipment carried, unmapped first, with names from `netsuite/shipMethods`.
 
 ### 4.7 Failed to sync
 
