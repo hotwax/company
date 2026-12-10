@@ -137,18 +137,6 @@ export function useNetSuite(integrationTypeId?: any) {
     return resp;
   }
 
-  /** Facility identification (department) upsert. */
-  async function updateFacilityIdentification(payload: any) {
-    const resp: any = await api({
-      url: `oms/facilities/${payload.facilityId}/identifications`,
-      method: "post",
-      data: payload,
-    });
-    if (commonUtil.hasError(resp)) throw resp;
-    await resyncDomain("facilityIdentification");
-    return resp;
-  }
-
   const saveNetSuiteId = async (mappingKey: any, netSuiteId: string, integrationMapping: any) => {
     emitter.emit("presentLoader");
     try {
@@ -239,7 +227,7 @@ export function useNetSuite(integrationTypeId?: any) {
     // reads
     mappings, valueByKey, mappingByKey, hydrated, fetchNetSuiteShipMethods,
     // raw writes
-    addMapping, updateMapping, removeMapping, updateFacilityIdentification,
+    addMapping, updateMapping, removeMapping,
     refreshMappings,
     // prompt-driven helpers
     editNetSuiteId, saveNetSuiteId, addNetSuiteId, updateNetSuiteId, removeNetSuiteId,

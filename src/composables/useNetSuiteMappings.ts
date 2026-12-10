@@ -144,6 +144,23 @@ async function serviceProductRows(): Promise<OmsRow[]> {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+async function facilityPlaceEntries(roleTypeId: string, identificationTypeId: string, now: number): Promise<StoredEntry[]> {
+  const [links, identifications] = await Promise.all([
+    allNodes("facilityParties", "facilityId fromDate thruDate party { externalId }", `roleTypeId:${roleTypeId}`),
+    allNodes("facilityIdentifications", "facilityId idValue fromDate thruDate", `facilityIdenTypeId:${identificationTypeId}`)
+  ]);
+  const liveLinks = links.filter(link => isInForce(link, now));
+  const liveReturnRows = identifications.filter(row => isInForce(row, now));
+  const facilityIds = new Set([...liveLinks.map(link => link.facilityId), ...liveReturnRows.map(row => row.facilityId)]);
+
+  return [...facilityIds].flatMap(facilityId => {
+    const orderValues = liveLinks.filter(link => link.facilityId === facilityId).map(link => link.party?.externalId ?? "");
+    const returnValues = liveReturnRows.filter(row => row.facilityId === facilityId).map(row => row.idValue ?? "");
+    return (orderValues.length ? orderValues : [""]).flatMap(value =>
+      (returnValues.length ? returnValues : [""]).map(returnValue => ({ key: facilityId, value, returnValue })));
+  });
+}
+
 async function storedEntriesOf(column: MappingColumn, kind: MappingKind | undefined, now: number, rowIds: string[]): Promise<StoredEntry[]> {
   if(column.storedAs === "promotionItem") {
     return (await allNodes("productPromos", "productPromoId externalId")).map(row => ({ key: row.productPromoId, value: row.externalId ?? "" }));
@@ -159,6 +176,13 @@ async function storedEntriesOf(column: MappingColumn, kind: MappingKind | undefi
     return rows
       .sort((a, b) => Number(!a.externalId) - Number(!b.externalId))
       .map(row => ({ key: row.paymentMethodTypeId, value: row.externalId ?? "" }));
+  }
+  if(column.storedAs === "facilityLocation") {
+    const rows = await allNodes("facilities", "facilityId externalId");
+    return rows.filter(row => row.externalId).map(row => ({ key: row.facilityId, value: row.externalId }));
+  }
+  if(typeof column.storedAs === "object" && "facilityPlaces" in column.storedAs) {
+    return facilityPlaceEntries(column.storedAs.facilityPlaces.roleTypeId, column.storedAs.facilityPlaces.identificationTypeId, now);
   }
   if(column.storedAs === "productItem") {
     const identifications = (await Promise.all(chunksOf(rowIds, PRODUCT_CHUNK).map(chunk =>
