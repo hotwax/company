@@ -524,13 +524,14 @@ as Product sync does.
 
 ### 4.6 Mapping page
 
-The page matches each OMS value to the client's NetSuite record. Example: the shipping method
-"Standard" is NetSuite ship method "UPS Ground (2830)". The sync puts 2830 on each order shipped
-"Standard".
+The page maps each OMS value to the client's NetSuite record. Example: the shipping method
+"Standard" maps to NetSuite ship method "UPS Ground (2830)". The sync puts 2830 on each order
+shipped "Standard".
 
 The story is
 [Matching OMS values to NetSuite](https://github.com/hotwax/mantle-netsuite-connector/blob/main/docs/netsuite-mappings/matching-values.md).
-This page does its steps 3, 4, 5 and 7. The kinds it covers are in
+This page does its steps 3, 4, 5 and 7, and asks the reason that step 13 keeps. The kinds it
+covers are in
 [matched-value-kinds.md](https://github.com/hotwax/mantle-netsuite-connector/blob/main/docs/netsuite-mappings/matched-value-kinds.md).
 
 Opened by the Customer Success Manager: the HotWax Customer Success Manager, or the client's power
@@ -538,24 +539,28 @@ user. The client's NetSuite Admin tells them which NetSuite record each value me
 reaches the page from "Mappings" in the Configuration section of the NetSuite home (4.1), and from
 the "Mappings" setup item of a flow page (4.5).
 
-One OMS value has one match for the whole client. Every store uses it. So the page has no store
+One OMS value has one mapping for the whole client. Every store uses it. So the page has no store
 choice.
+
+The page reads OMS data through GraphQL and NetSuite's lists through the connector's REST paths.
+It saves through the connector. Expert User, 9 Dec 2026: "read through GraphQL, connector only
+saves."
 
 The page has two levels:
 
-1. The Mappings list: one row per kind of matched value, such as Shipping methods.
+1. The Mappings list: one row per kind of mapping, such as Shipping methods.
 2. The kind page: one row per OMS value of that kind, such as each shipping method.
 
 | Question, in order | Where the page answers it |
 |---|---|
-| Which kinds still need matches? | The Mappings list. Each kind shows "Missing" or "Ready", and a line such as "3 of 15 not matched" |
-| Which OMS values of this kind have no match? | The kind page lists every OMS value from the OMS master data. Unmatched values come first |
-| How many are matched? | A count at the top of the kind page, such as "12 / 15" |
-| What is each value matched to? | A chip on the row with the NetSuite name and id, such as "UPS Ground (2830)" |
-| How do I match a value? | Tap "+ NetSuite ID" or the chip. A modal lists NetSuite's active records of that kind. Search, pick one, save |
-| What if the NetSuite field takes free text? | The same tap opens a box to type the value |
-| Is a saved match still valid? | A warning on the row when its NetSuite record is inactive or gone |
-| How do I remove a match? | The close icon on the chip |
+| Which kinds still need mappings? | The Mappings list. Each kind shows "Missing" or "Ready", and a line such as "3 of 15 not mapped" |
+| Which OMS values of this kind have no mapping? | The kind page lists every OMS value from the OMS master data. Unmapped values come first |
+| How many are mapped? | A count at the top of the kind page, such as "12 / 15" |
+| What is each value mapped to? | A chip on the row with the NetSuite name and id, such as "UPS Ground (2830)" |
+| How do I map a value? | Tap "+ NetSuite ID" or the chip. A modal lists NetSuite's active records of that kind. Search, pick one, save, then give the reason |
+| What if the NetSuite field takes free text? | The same tap opens a box for the value and the reason |
+| Is a saved mapping still valid? | A warning on the row when its NetSuite record is inactive or gone |
+| How do I remove a mapping? | The close icon on the chip, then the reason |
 
 #### The parts, and the markup each one copies
 
@@ -564,80 +569,87 @@ Every part copies a page that exists in the Company app today. File paths are un
 | Part | Copies | File and element |
 |---|---|---|
 | Mappings list: header | The NetSuite mapping pages | `views/ShipmentMethods.vue`: `ion-header` > `ion-toolbar` with `ion-back-button default-href="/netsuite"` and `ion-title` |
-| Mappings list: one card per section, such as "Orders and fulfillment" | The "Order mapping readiness" card | `views/ShopifyOrderSyncConfigure.vue`: `ion-card` > `ion-card-header` > `ion-card-title`, then `ion-list lines="full"` |
+| Mappings list: one card of kinds | The "Order mapping readiness" card | `views/ShopifyOrderSyncConfigure.vue`: `ion-card` > `ion-card-header` > `ion-card-title`, then `ion-list lines="full"` |
 | Mappings list: one row per kind | A row of the same card | `views/ShopifyOrderSyncConfigure.vue`: `ion-item button detail`, `ion-icon slot="start"` (`checkmarkCircleOutline` success or `alertCircleOutline` warning), `ion-label` with a `p` line, `ion-badge slot="end"` "Ready" or "Missing" |
 | Kind page: header | The NetSuite mapping pages | `views/ShipmentMethods.vue`: `ion-back-button` and `ion-title`. The back button goes to the Mappings list |
 | Kind page: what the kind is for | The intro of the mapping pages | `views/ShipmentMethods.vue`: `div.header` > `ion-item lines="none"` with `shieldCheckmarkOutline` and `ion-label` with a `p` line |
 | Kind page: the count | The "Mapped variants" line | `components/ShopifyProductMappingsModal.vue`: `ion-item` > `ion-label` and `ion-note slot="end"` "12 / 15" |
 | Kind page: search | The Carriers page | `views/Carriers.vue`: `ion-searchbar` at the top of `ion-content` |
 | Kind page: loading | The mapping pages | `views/ShipmentMethods.vue`: `div.list-item` rows with `ion-skeleton-text animated` |
-| Kind page: the OMS list fails to load | The Carriers page | `views/Carriers.vue`: `ion-item color="danger"` with the message and a "Retry" `ion-button` |
+| Kind page: a list fails to load | The Carriers page | `views/Carriers.vue`: `ion-item color="danger"` with the message and a "Retry" `ion-button` |
 | Kind page: one row per OMS value | The mapping rows | `views/ShipmentMethods.vue`: `div.list-item` > `ion-item lines="none"` with the value's name and a `p` with its id |
-| Kind page: a matched value | The NetSuite ID chip | `views/ShipmentMethods.vue`: `ion-chip outline` with `ion-label` "UPS Ground (2830)" and `ion-icon closeCircleOutline` to remove, then `ion-label` > `p` naming the NetSuite field |
-| Kind page: an unmatched value | The add button | `views/ShipmentMethods.vue`: `ion-button size="small" fill="outline"` with `addOutline` and "NetSuite ID" |
-| Kind page: more than one match on a row, such as From and To | The extra columns of a mapping row | `views/ShipmentMethods.vue`: more `ion-label` or chip columns in the same `div.list-item`, with `--columns-desktop` set to the count |
-| Kind page: a kind with sub-lists | The carrier segment | `views/ShopifyShipmentMethods.vue`: `ion-segment scrollable` with one `ion-segment-button` per sub-list |
+| Kind page: a mapped value | The NetSuite ID chip | `views/ShipmentMethods.vue`: `ion-chip outline` with `ion-label` "UPS Ground (2830)" and `ion-icon closeCircleOutline` to remove, then `ion-label` > `p` naming the NetSuite field |
+| Kind page: an unmapped value | The add button | `views/ShipmentMethods.vue`: `ion-button size="small" fill="outline"` with `addOutline` and "NetSuite ID" |
+| Kind page: more than one mapping on a row, such as tax code and tax variance item | The extra columns of a mapping row | `views/ShipmentMethods.vue`: more `ion-label` or chip columns in the same `div.list-item`, with `--columns-desktop` set to the count |
 | Kind page: a yes or no value | The variance checkbox | `views/InventoryVariances.vue`: `ion-checkbox` in a `div.ion-padding-end` column of the row |
 | Kind page: the warning on a row | The mapping warning | `views/ShopifyOrderSyncConfigure.vue`: `ion-icon slot="start" :icon="alertCircleOutline" color="warning"` and `p class="mapping-warning"`, in the row's first `ion-item` |
-| Pick modal: one NetSuite record | The facility picker, in one-choice mode | `components/facility/SelectFacilityModal.vue`: close button and `ion-title`; a second `ion-toolbar` with `ion-searchbar`; `ion-list` > `ion-radio-group` > `ion-item` > `ion-radio` with name and a `p` id; `div.empty-state`; save `ion-fab` |
-| Pick modal: which value is being matched | The facility picker's banner | `components/facility/SelectFacilityModal.vue`: `ion-item class="context-banner"` with `bannerTitle` and `bannerMessage` |
-| Type box: a free-text NetSuite field | The NetSuite ID alert | `composables/useNetSuite.ts`, `editNetSuiteId`: `alertController.create` with header "Add NetSuite ID", one input, "Cancel" and "Apply" |
+| Pick modal: one NetSuite record | The NetSuite pick modal, a copy of the facility picker | `components/netsuite/SelectNetSuiteRecordModal.vue`: close button and `ion-title`; a second `ion-toolbar` with `ion-searchbar`; banner `ion-item class="context-banner"`; `ion-radio-group` of name and `p` id; `div.empty-state`; save `ion-fab` |
+| Pick modal: an OMS carrier, product or other OMS record | The same pick modal, given OMS records | `components/netsuite/SelectNetSuiteRecordModal.vue` |
 | Pick an OMS facility | The facility picker itself | `components/facility/SelectFacilityModal.vue` with `isFacilityLogin` true, so it offers one choice |
+| Reason box: after a pick, a checkbox change or a remove | The rename alert | `views/FacilityDetails.vue`, `renameFacility`: `alertController.create` with a header, one text input with a placeholder, "Cancel" and "Save" |
+| Type box: a free-text value and its reason | The edit name alert | `views/UserDetails.vue`, `editName`: `alertController.create` with two inputs, "Cancel" and the save button |
 | Add a tracking number pattern | The create modal of Shopify shipment methods | `views/ShopifyShipmentMethods.vue`: header `ion-button` with `addOutline`, then `ion-modal` with `ion-input` and the carrier `ion-select interface="popover"` |
-| Saving and removing | The NetSuite mapping pages | `composables/useNetSuite.ts`: the loader (`presentLoader`, `dismissLoader`) and the toast "NetSuite ID updated successfully" |
+| Saving, removing, a refused save | The NetSuite mapping pages | `composables/useNetSuite.ts`: the loader (`presentLoader`, `dismissLoader`), the toast "NetSuite ID updated successfully", and the failure toast with the server's message |
 
 How the parts work together:
 
 1. The user taps a kind on the Mappings list. Its kind page opens.
-2. The user taps "+ NetSuite ID" on an unmatched row, or the chip of a matched row.
+2. The user taps "+ NetSuite ID" on an unmapped row, or the chip of a mapped row.
 3. When the kind's NetSuite field is a list, the pick modal opens. It lists only active NetSuite
-   records. The current match is selected. The banner names the OMS value, such as "Standard".
-4. When the field takes free text, the type box opens instead.
-5. When NetSuite does not answer, the type box opens, as the page does today (hotwax/company#562).
-6. Save keeps the match where the sync reads it (story step 5). The row moves below the unmatched
-   rows.
+   records. The current mapping is selected. The banner names the OMS value, such as "Standard".
+4. After the pick, the reason box opens. Save does nothing until a reason is typed.
+5. When the field takes free text, the type box opens instead. It asks the value and the reason.
+6. When NetSuite does not answer, the type box opens, as the Shipment methods page does today.
+7. A remove, or a checkbox change, opens the reason box too. Cancel leaves the row as it was.
+8. Save sends one mapping to the connector, which keeps it where the sync reads it (story step 5).
+   The page reads the kind again. The row moves below the unmapped rows.
+9. When the connector refuses the save, the failure toast shows its message, such as "Party X has
+   no CARRIER role, so it is not a carrier."
 
 #### The kinds on this page
 
-The number is the row in matched-value-kinds.md. "Pick" means the pick modal of NetSuite records.
-"Type" means the type box.
+The number is the row in matched-value-kinds.md. The kind id is the connector's `kindId`. "Pick"
+means the pick modal of NetSuite records. "Type" means the type box.
 
-| # | Kind | Rows | Match | How it is set |
-|---|---|---|---|---|
-| 1 | Shipping methods | Each OMS shipping method | NetSuite ship method | Pick. Today's Shipment methods page already has this layout |
-| 2 | Payment methods | Each OMS payment method type, with its company payment method | NetSuite payment method | Pick. The pick saves on the company payment method, where the Orders flow reads it. Today's Payment methods page has the layout but saves elsewhere |
-| 3 | Line tags | Each OMS shipping method, and one row "Fulfilled by Shopify" | The client's line tag field | Pick when the field is a list, else type |
-| 4 | Return item statuses | Each return item status, such as good or damaged | NetSuite inventory status | Pick |
-| 5 | Damage locations | Each return reason | NetSuite location | Pick |
-| 6 | Shop selling facility | Each Shopify shop | OMS facility | The facility picker, one choice |
-| 7 | Prices include tax | Each Shopify shop | Yes or no | Checkbox |
-| 8 | Order sources | Each sales channel | The client's order source field | Pick when the field is a list, else type. Today's Sales Channel page already has this layout |
-| 9 | Carriers of NetSuite ship methods | Each active NetSuite ship method. Its key is NetSuite's, so the rows come from NetSuite | OMS carrier | The pick modal, listing OMS carriers |
-| 10 | Tracking number patterns | Each saved pattern | OMS carrier | The create modal adds a pattern. The chip's close icon removes it |
-| 11, 12 | Facilities | Each OMS facility | Four columns: department, store customer, tax code, tax variance item | Pick. Today's Departments page already has this layout. The NetSuite location is set in the setup review (4.2) |
-| 14 | Discounts and tax | Four segments: promotions, tax rates, tax authorities, tax rate types | Discount item, tax code, nexus, tax type | Pick |
-| 15 | Ships in NetSuite | One row on the Mappings list | Not a NetSuite id | The row opens the existing facility group page (`views/FacilityGroupDetail.vue`) for the group |
-| 16 | Gift card and store credit items | Each payment method that spends a gift card or store credit | NetSuite item | Pick |
-| 17 | Service product items | Each OMS service product, such as the shipping charge or restock fee | NetSuite item | Pick |
-| 18 | Transfer statuses | Each status pair a transfer job names | Two columns: From and To NetSuite inventory status | Pick |
-| 19 to 22 | Client settings | One row per setting: tax code with tax, tax code without tax, any other tax code the client's trees name, default damage location, price level, sales order form | NetSuite tax code, location, price level, form | Pick |
-| 23 | Return settings | One row per setting | Depends on the setting, below | See below |
+| # | Kind | Kind id | Rows | Mapping | How it is set |
+|---|---|---|---|---|---|
+| 1 | Shipping methods | `SHIP_METHOD` | Each OMS shipping method | NetSuite ship method | Pick. Today's Shipment methods page already has this layout and modal |
+| 2 | Payment methods | `PAYMENT_METHOD`, being added (connector #906) | Each OMS payment method type, with its company payment method | NetSuite payment method | Pick. The mapping is kept on the company payment method, where the Orders flow reads it |
+| 3 | Line tags | `LINE_TAG_METHOD`, `LINE_TAG_SHOPIFY` | Each OMS shipping method, and one row "Fulfilled by Shopify" | The client's line tag | Type. No NetSuite list is read for tags |
+| 4 | Return item statuses | `INVENTORY_STATUS` | Each return item status: available, returned, not returned | NetSuite inventory status | Pick |
+| 5 | Damage locations | `DAMAGE_LOCATION` | Each return reason | NetSuite location | Pick |
+| 6 | Shop selling facility | `SHOP_FACILITY` | Each Shopify shop | OMS facility | The facility picker, one choice |
+| 7 | Prices include tax | `SHOP_TAX_INCLUSIVE` | Each Shopify shop | Yes or no | Checkbox |
+| 8 | Order sources | `ORDER_SOURCE` | Each sales channel | The client's order source field | Pick when the field is a custom list, else type. Today's Sales Channel page already has this layout |
+| 9 | Carriers of NetSuite ship methods | `CARRIER_SHIP_METHOD` | Each saved mapping. A ship method shows only after a shipment from NetSuite has carried it | OMS carrier | The pick modal, listing OMS carriers. A new ship method is added with the create modal |
+| 10 | Tracking number patterns | `CARRIER_TRACKING` | Each saved pattern | OMS carrier | The create modal adds a pattern. The chip's close icon removes it |
+| 11, 12, 15 | Facilities | `FACILITY_TAX_CODE`, `TAX_VARIANCE_ITEM`, `NETSUITE_WAREHOUSE` | Each physical OMS facility | Columns: tax code, tax variance item, ships in NetSuite | Pick, pick, checkbox. Today's Departments page already has this layout |
+| 16 | Gift card items | `GIFT_CARD_ITEM` | Two rows: Shopify gift card, other gift card | NetSuite item | Pick |
+| 19 | Tax codes | `TAX_CODE` | Two rows: with tax, without tax | NetSuite tax code | Pick |
+| 20 | Default damage location | `DEFAULT_DAMAGE_LOC` | One row | NetSuite location | Pick |
+| 21 | Price level | `PRICE_LEVEL` | One row | NetSuite price level | Pick |
+| 22 | Sales order form | `SALES_ORDER_FORM` | One row | NetSuite form id | Type. No NetSuite list of forms is read |
+| 23 | Return settings | `RETURN_SETTINGS` | One row per setting, 20 in all | Depends on the setting, below | See below |
 
 Return settings rows, by what the setting holds:
 
 - A NetSuite location, department or item: pick.
 - The default return facility: the facility picker, one choice.
-- The restock fee product: the pick modal, listing OMS service products.
-- A mapping tree, such as the RMA tree: the pick modal, listing the client's mapping trees.
+- The restock fee product: the pick modal, listing OMS products.
 - Yes or no, such as "Store credit on memo": checkbox.
-- Text, such as the group credit line text: the type box.
+- Text, a NetSuite field id or a mapping tree's root node id: the type box.
 
-Kinds that are not on this page:
+The Mappings list shows the kinds the connector has. Rows 14 (discounts and tax), 17 (service
+product items) and 18 (transfer statuses) of matched-value-kinds.md are not connector kinds yet.
+Each joins the list when the connector adds it, with the layout above.
 
-- 11 NetSuite location and 13 subsidiary: the setup review (4.2) sets them.
+Mappings set on other pages:
+
+- 11 NetSuite location and 13 subsidiary: the setup review (4.2).
+- 11 department and store customer: the Departments page and the Orders setup.
 - 24 Store return settings: each store has its own. This page has no store choice.
 
-The warning (step 7) shows only on a match to a NetSuite record. A typed value, an OMS facility,
+The warning (step 7) shows only on a mapping to a NetSuite record. A typed value, an OMS facility,
 an OMS carrier and a yes or no have no NetSuite record to check.
 
 #### Layout
@@ -648,95 +660,123 @@ The Mappings list:
 ┌──────────────────────────────────────────────────────────────────┐
 │ ←  Mappings                                                      │
 ├──────────────────────────────────────────────────────────────────┤
-│ Orders and fulfillment                                           │
+│ Mappings                                                         │
 │ ✓ Shipping methods                                 [Ready]    ›  │
-│   15 of 15 matched                                               │
-│ ! Payment methods                                  [Missing]  ›  │
-│   2 of 9 not matched · 1 inactive                                │
-│ ! Order sources                                    [Missing]  ›  │
-│   4 of 4 not matched                                             │
-│                                                                  │
-│ Returns                                                          │
+│   15 of 15 mapped                                                │
+│ ! Line tags                                        [Missing]  ›  │
+│   2 of 16 not mapped                                             │
 │ ! Damage locations                                 [Missing]  ›  │
-│   3 of 23 not matched                                            │
-│ ✓ Return settings                                  [Ready]    ›  │
+│   3 of 23 not mapped                                             │
+│ ! Order sources                                    [Missing]  ›  │
+│   4 of 4 not mapped                                              │
+│ ✓ Tax codes                                        [Ready]    ›  │
+│   2 of 2 mapped                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-- Each section is one card. Each row is one kind.
-- "Missing" shows when a value has no match, or a match is inactive or gone.
+- One card. Each row is one kind, in the connector's order for kinds.
+- "Missing" shows when a value has no mapping.
+- The list counts from the OMS rows only. The inactive or gone warning needs NetSuite's list, so
+  it shows on the kind page.
 
-A kind page, Payment methods:
+A kind page, Shipping methods:
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│ ←  Payment methods                                               │
+│ ←  Shipping methods                                              │
 ├──────────────────────────────────────────────────────────────────┤
-│ Match payment methods to NetSuite                                │
-│   The method on each customer deposit and refund.                │
-│ Matched                                                  7 / 9   │
-│ [Search payment methods                                       ]  │
+│ Map shipping methods to NetSuite                                 │
+│   The ship method on each sales order.                           │
+│ Mapped                                                  13 / 15  │
+│ [Search shipping methods                                      ]  │
 │                                                                  │
-│ Exchange credit                        [+ NetSuite ID]           │
-│ EXCHANGE_CREDIT                                                  │
-│ Store credit                           [+ NetSuite ID]           │
-│ STORE_CREDIT                                                     │
-│ ! Gift card                            (Gift Card (31)       x)  │
-│   GIFT_CARD                            NetSuite payment method   │
-│   NetSuite payment method 31 is inactive                         │
-│ Shopify Payments                       (Shopify Payments (20) x) │
-│ SHOPIFY_PAYMENTS                       NetSuite payment method   │
+│ Next day                               [+ NetSuite ID]           │
+│ NEXT_DAY                                                         │
+│ Two day                                [+ NetSuite ID]           │
+│ SECOND_DAY                                                       │
+│ ! Ground                               (UPS Ground (2830)    x)  │
+│   GROUND                               NetSuite ship method      │
+│   NetSuite ship method 2830 is inactive                          │
+│ Standard                               (USPS Priority (2)    x)  │
+│ STANDARD                               NetSuite ship method      │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-- Unmatched rows come first, then the rest, each by name.
-- A chip shows the NetSuite name and id. Its "x" removes the match.
+- Unmapped rows come first, then the rest, each by name.
+- A chip shows the NetSuite name and id. Its "x" removes the mapping, after the reason.
 
-The pick modal, opened from the "Exchange credit" row:
+The pick modal, opened from the "Next day" row, then the reason box:
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│ x  Select NetSuite payment method                                │
-│ [Search NetSuite payment methods                              ]  │
+│ x  Select NetSuite shipment method                               │
+│ [Search NetSuite shipment methods                             ]  │
 ├──────────────────────────────────────────────────────────────────┤
-│ Exchange credit                                                  │
-│ Pick the NetSuite payment method for this payment method.        │
+│ Shipment method                                                  │
+│ Next day                                                         │
 │                                                                  │
-│ ( ) Cash (1)                                                     │
-│ ( ) Shopify Payments (20)                                        │
-│ ( ) Store Credit (24)                                            │
+│ ( ) 2 Day (16637)                                                │
+│ ( ) Overnight (16640)                                            │
+│ ( ) USPS Priority (2)                                            │
 │                                                        [ save ]  │
+└──────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│ Reason for this change                                           │
+│ [New carrier contract                                         ]  │
+│                                              [Cancel]  [Save]    │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
 - Only active NetSuite records are listed. Inactive ones are not offered.
-- One choice. The save button keeps it and closes the modal.
+- One choice. The save button keeps it and opens the reason box.
 
 #### The data each part needs
 
-The page reads and saves through the connector endpoints designed in
-hotwax/mantle-netsuite-connector#891.
+Reads of OMS data are GraphQL queries to `/graphql`, as `composables/useDocumentTemplates.ts`
+sends them. Reads of NetSuite's lists are the connector's REST paths. Every save is the connector's.
 
-| Part | Data |
-|---|---|
-| Mappings list | For each kind: its name, its section, how many OMS values it has, how many have no match, and how many point to an inactive or gone NetSuite record |
-| Kind page | The kind's name and what it is for. How each column is set: pick from NetSuite, type, pick an OMS record, or yes or no. The name of the NetSuite field, for the caption under the chip |
-| Kind page rows | Each OMS value from the OMS master data, by name and id, unmatched first. For each column: the saved value, its NetSuite name, and whether NetSuite has it active, inactive or not at all |
-| Pick modal | NetSuite's active records of that kind, by name and id, read live from NetSuite |
-| Save | The kind, the OMS value, the column, and the picked id, typed text, OMS id, or yes or no. The server keeps it where the sync reads it |
-| Remove | The kind, the OMS value and the column |
-| Tracking number pattern | The pattern and the OMS carrier |
+| Part | Reads | Saves |
+|---|---|---|
+| Mappings list | `netSuiteMatchedValueKinds(sortKey: SEQUENCE_NUM)`: `kindId`, `description`, `integrationTypeId`, and `keys` for a kind of fixed keys. Then each kind's rows, as below | None |
+| Shipping methods, line tags | `shipmentMethodTypes`, and `integrationTypeMappings` of the kind's `integrationTypeId` | `PUT netsuite/matchedValues` |
+| Damage locations | `returnReasons`, and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
+| Order sources | `enumerations` of type `ORDER_SALES_CHANNEL`, and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
+| Return item statuses | `statusItems` of type `INV_SERIALIZED_STTS`, and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
+| Kinds of fixed keys: "Fulfilled by Shopify", gift card items, tax codes, default damage location, price level, sales order form, return settings | The kind's `keys` (`valueKey`, `description`), and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
+| Shop selling facility | `shopifyShops` (`shopifyShopId`, `name`), and `integrationTypeMappings` | `PUT netsuite/matchedValues` |
+| Prices include tax | `shopifyShops` with `settings`; the mapping is the `SHPFY_TAX_INCLUSIVE` setting | `PUT netsuite/matchedValues` |
+| Carriers of ship methods, tracking patterns | `integrationTypeMappings` of the kind's type; carriers from `parties` with role `CARRIER` | `PUT netsuite/matchedValues`. A new pattern or ship method is a save of a new value |
+| Facilities | `facilities` with `facilityType`, kept when not virtual; `facilityIdentifications` of the two tax types; `facilityGroupMembers` of group `NETSUITE_FULFILLMENT` | `PUT netsuite/matchedValues` |
+| Payment methods | The company payment methods, read through kind `PAYMENT_METHOD` when connector #906 adds it | The save #906 names |
+| Pick modal, NetSuite records | REST `netsuite/shipMethods`, `paymentMethods`, `inventoryStatuses`, `items`, `taxCodes`, `priceLevels`, `departments`, and `customListValues` with the client's list id. Locations: `netsuite/setupReview/locations` today, a plain list after connector #925. Each row gives id, name and whether it is inactive | None |
+| Pick modal, OMS records | Carriers: `parties` with role `CARRIER`. Products: `products` | None |
+
+The save takes `kindId`, `omsValueId`, `matchedValue` and `changeReason`. A save with no
+`matchedValue` removes the mapping. The connector refuses a save with no reason, and keeps each
+change with the old value, the new value, who, when and the reason.
+
+Page utilities. The page works these out from the rows it read. No connector read does them:
+
+1. Unmapped first: a value whose id is no mapping row's `mappingKey` comes first. Then by name.
+2. The count and "Ready" or "Missing": counted from the same rows.
+3. Inactive: the mapping's id is in NetSuite's list, marked inactive.
+4. Gone: the mapping's id is not in NetSuite's list at all.
+5. Live rows: a facility identification or group member counts when its `thruDate` is empty or in
+   the future.
+6. Rows of other kinds: a mapping row whose key is not one of this kind's values is left out. Example:
+   "Fulfilled by Shopify" shares its type with the shipping method line tags.
+7. Two mapping rows with one key: the row shows the warning "Two mappings hold this value". The
+   connector refuses a save of that value until one is removed. This page does not remove it.
 
 #### Left for the product owner
 
-- No existing pattern: marking a value that has no match on purpose. Example: a payment type paid
+- No existing pattern: marking a value that has no mapping on purpose. Example: a payment type paid
   on the order as a line has no NetSuite payment method on purpose (story rules). Today such a row
-  stays unmatched and counts as "Missing".
-- A payment type with no company payment method has nowhere to save its match, and no page or tool
-  makes one today.
+  stays unmapped and counts as "Missing".
+- A payment type with no company payment method has nowhere to save its mapping, and no page or
+  tool makes one today.
 - Where kind 24, Store return settings, is set, since this page has no store choice.
-- Where the reason is asked when a match changes after go-live (story step 13). This outline does
-  not cover step 13.
+- Where the page finds the client's custom list id for order sources.
 
 ### 4.7 Failed to sync
 
@@ -764,9 +804,11 @@ Opened by the Customer Success Manager, every day.
 7. Switch a store's jobs on or off, in the order the page sends them, and record who did it and which setup items
    were missing. A job shared by all stores starts once and stops only when no store uses it.
 8. Read the client's NetSuite subsidiaries, locations, departments and Global Inventory
-   Relationship records. Each list is one fixed SuiteQL query, not a free query.
-9. Compare what NetSuite has with what the OMS has. Return each row's status and warnings for the
-   review (4.2).
+   Relationship records, each as a plain NetSuite list. Each list is one fixed SuiteQL query, not a
+   free query. The review (4.2) reads the OMS side through GraphQL.
+9. One check that says what saving the review would change, row by row, with the reasons. The
+   review (4.2) shows it before saving, and the save runs the same check. "Matches" and "Differs"
+   are page utilities. See hotwax/mantle-netsuite-connector#925.
 10. Save the confirmed setup in one step: the organizations, their roles, the company tree, the
     department organizations and each location's owner. Record who saved it and when.
 
