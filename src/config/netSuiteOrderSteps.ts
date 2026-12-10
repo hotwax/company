@@ -67,6 +67,8 @@ const PAYMENT_SYNC_ROWS = {
 
 const PAYMENT_SYNC: NetSuiteSyncGraphql = {
   ...PAYMENT_SYNC_ROWS,
+  fields: `${PAYMENT_SYNC_ROWS.fields} paymentDate`,
+  dateFields: [...PAYMENT_SYNC_ROWS.dateFields, "paymentDate"],
   root: "netSuitePaymentSyncs",
   sortKeyType: "NetSuitePaymentSyncSortKey",
   doneField: "netsuiteDepositId",
@@ -75,6 +77,8 @@ const PAYMENT_SYNC: NetSuiteSyncGraphql = {
 
 const REFUND_SYNC: NetSuiteSyncGraphql = {
   ...PAYMENT_SYNC_ROWS,
+  fields: `${PAYMENT_SYNC_ROWS.fields} refundDate`,
+  dateFields: [...PAYMENT_SYNC_ROWS.dateFields, "refundDate"],
   root: "netSuiteRefundSyncs",
   sortKeyType: "NetSuiteRefundSyncSortKey",
   doneField: "netsuiteRefundId",
@@ -329,8 +333,8 @@ export const NETSUITE_ORDER_STEPS: Record<string, NetSuiteOrderStep> = {
       root: "netSuiteCustomerSyncs",
       sortKeyType: "NetSuiteCustomerSyncSortKey",
       doneField: "netsuiteCustomerId",
-      fields: "partyId claimedDate errorMessage systemMessageId batchInitDate party { firstName lastName groupName }",
-      dateFields: ["claimedDate", "batchInitDate"],
+      fields: "partyId partyCreatedDate claimedDate errorMessage systemMessageId batchInitDate party { firstName lastName groupName }",
+      dateFields: ["partyCreatedDate", "claimedDate", "batchInitDate"],
       toRow: ({ party, ...customer }) => ({
         ...customer,
         customerName: party?.groupName || [party?.firstName, party?.lastName].filter(Boolean).join(" "),
