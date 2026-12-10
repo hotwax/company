@@ -2,6 +2,7 @@ import { alertController } from "@ionic/vue";
 import { api, commonUtil, emitter, logger, translate } from "@common";
 import {
   NETSUITE_LISTS,
+  isInForce,
   isLive,
   isPhysicalFacility,
   type GroupData,
@@ -86,12 +87,76 @@ async function omsRowsOf(rowSet: MappingRowSet): Promise<OmsRow[]> {
       return (await allNodes("facilities", "facilityId facilityName facilityTypeId facilityType { facilityTypeId parentTypeId }"))
         .filter(isPhysicalFacility)
         .map(row => idAndName(row.facilityId, row.facilityName));
+    case "promotions":
+      return (await allNodes("productPromos", "productPromoId promoName")).map(row => idAndName(row.productPromoId, row.promoName));
+    case "taxRates":
+      return (await allNodes("taxAuthorityRateProducts", "taxAuthorityRateSeqId taxAuthGeoId taxAuthPartyId taxPercentage")).map(row => ({
+        id: row.taxAuthorityRateSeqId,
+        name: `${row.taxAuthGeoId} / ${row.taxAuthPartyId} / ${row.taxPercentage}%`,
+        subtitle: row.taxAuthorityRateSeqId
+      }));
+    case "taxAuthorities":
+      return (await allNodes("taxAuthorities", "taxAuthGeoId taxAuthPartyId")).map(row => ({
+        id: `${row.taxAuthGeoId}::${row.taxAuthPartyId}`,
+        name: `${row.taxAuthGeoId} / ${row.taxAuthPartyId}`,
+        subtitle: `${row.taxAuthGeoId}::${row.taxAuthPartyId}`
+      }));
+    case "serviceProducts":
+      return serviceProductRows();
     case "savedMappings":
       return [];
   }
 }
 
-async function storedEntriesOf(column: MappingColumn, kind: MatchedValueKind | undefined, now: number): Promise<StoredEntry[]> {
+const ALWAYS_SERVICE_PRODUCT_IDS = ["APPEASEMENT", "GIFT_CARD"];
+const CREDIT_PRODUCT_SETTING_IDS = "NS_RTN_GRP_CRDT_PROD,NS_RTN_ST_CRDT_PROD";
+const RETURN_CONFIG_TYPE_ID = "NS_RETURN_CONFIG";
+const RESTOCK_FEE_KEY = "RestockFeeProductId";
+const FEE_IDENTIFICATION_TYPE_ID = "SHOPIFY_TAX_TITLE";
+const ITEM_IDENTIFICATION_TYPE_ID = "NETSUITE_PRODUCT_ID";
+const PRODUCT_CHUNK = 50;
+
+const chunksOf = <T>(values: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(values.length / size) }, (_, index) => values.slice(index * size, (index + 1) * size));
+
+async function serviceProductRows(): Promise<OmsRow[]> {
+  const now = Date.now();
+  const [creditSettings, shipmentMethods, returnConfig, feeIdentifications] = await Promise.all([
+    allNodes("productStoreSettings", "settingValue", `settingTypeEnumId:${CREDIT_PRODUCT_SETTING_IDS}`),
+    allNodes("productStoreShipmentMeths", "shippingChargeProductId shippingDiscountProductId"),
+    allNodes("integrationTypeMappings", "mappingKey mappingValue", `integrationTypeId:${RETURN_CONFIG_TYPE_ID}`),
+    allNodes("goodIdentifications", "productId fromDate thruDate", `goodIdentificationTypeId:${FEE_IDENTIFICATION_TYPE_ID}`)
+  ]);
+  const ids = [...new Set([
+    ...ALWAYS_SERVICE_PRODUCT_IDS,
+    ...creditSettings.map(row => row.settingValue),
+    ...shipmentMethods.flatMap(row => [row.shippingChargeProductId, row.shippingDiscountProductId]),
+    ...returnConfig.filter(row => row.mappingKey === RESTOCK_FEE_KEY).map(row => row.mappingValue),
+    ...feeIdentifications.filter(row => isInForce(row, now)).map(row => row.productId)
+  ].filter(Boolean))] as string[];
+  const found = (await Promise.all(chunksOf(ids, PRODUCT_CHUNK).map(chunk =>
+    allNodes("products", "productId productName internalName", `productId:${chunk.join(",")}`, PRODUCT_CHUNK)))).flat();
+
+  return found
+    .map(product => idAndName(product.productId, product.productName || product.internalName))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function storedEntriesOf(column: MappingColumn, kind: MatchedValueKind | undefined, now: number, rowIds: string[]): Promise<StoredEntry[]> {
+  if(column.storedAs === "promotionItem") {
+    return (await allNodes("productPromos", "productPromoId externalId")).map(row => ({ key: row.productPromoId, value: row.externalId ?? "" }));
+  }
+  if(column.storedAs === "taxRateCode") {
+    return (await allNodes("taxAuthorityRateProducts", "taxAuthorityRateSeqId externalId")).map(row => ({ key: row.taxAuthorityRateSeqId, value: row.externalId ?? "" }));
+  }
+  if(column.storedAs === "taxAuthorityNexus") {
+    return (await allNodes("taxAuthorities", "taxAuthGeoId taxAuthPartyId externalId")).map(row => ({ key: `${row.taxAuthGeoId}::${row.taxAuthPartyId}`, value: row.externalId ?? "" }));
+  }
+  if(column.storedAs === "productItem") {
+    const identifications = (await Promise.all(chunksOf(rowIds, PRODUCT_CHUNK).map(chunk =>
+      allNodes("goodIdentifications", "productId idValue fromDate thruDate", `goodIdentificationTypeId:${ITEM_IDENTIFICATION_TYPE_ID} productId:${chunk.join(",")}`)))).flat();
+    return identifications.filter(row => isInForce(row, now)).map(row => ({ key: row.productId, value: row.idValue ?? "" }));
+  }
   if(column.storedAs === "mappingRows") {
     if(!kind?.integrationTypeId) {throw new Error(`Kind ${column.kindId} has no integration type`);}
     const rows = await allNodes("integrationTypeMappings", "mappingKey mappingValue", `integrationTypeId:${kind.integrationTypeId}`);
@@ -123,14 +188,18 @@ export function useNetSuiteMappings() {
   async function fetchGroupData(group: MappingGroup, kinds: MatchedValueKind[]): Promise<GroupData> {
     const now = Date.now();
     const kindById = new Map(kinds.map(kind => [kind.kindId, kind]));
-    const storedEntries = await Promise.all(group.columns.map(column => storedEntriesOf(column, kindById.get(column.kindId), now)));
-    const stored: Record<string, StoredEntry[]> = {};
-    group.columns.forEach((column, index) => {stored[column.kindId] = storedEntries[index];});
     const rowSets: LoadedRowSet[] = await Promise.all(group.rowSets.map(async rowSet => ({
       kindIds: rowSet.kindIds,
       nameList: rowSet.nameList,
-      rows: rowSet.source === "savedMappings" ? savedMappingRows(rowSet, stored) : await omsRowsOf(rowSet)
+      rows: rowSet.source === "savedMappings" ? [] : await omsRowsOf(rowSet)
     })));
+    const rowIdsOf = (kindId: string) => rowSets.filter(rowSet => rowSet.kindIds.includes(kindId)).flatMap(rowSet => rowSet.rows.map(row => row.id));
+    const storedEntries = await Promise.all(group.columns.map(column => storedEntriesOf(column, kindById.get(column.kindId), now, rowIdsOf(column.kindId))));
+    const stored: Record<string, StoredEntry[]> = {};
+    group.columns.forEach((column, index) => {stored[column.kindId] = storedEntries[index];});
+    group.rowSets.forEach((rowSet, index) => {
+      if(rowSet.source === "savedMappings") {rowSets[index].rows = savedMappingRows(rowSet, stored);}
+    });
 
     return { rowSets, stored };
   }

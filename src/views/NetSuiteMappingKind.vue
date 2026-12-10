@@ -55,6 +55,7 @@
             <ion-label class="ion-text-wrap">
               {{ row.title }}
               <p v-if="row.subtitle">{{ row.subtitle }}</p>
+              <p v-for="note in row.notes" :key="note">{{ note }}</p>
               <p v-for="warning in row.warnings" :key="warning" class="mapping-warning">{{ warning }}</p>
             </ion-label>
           </ion-item>
@@ -67,9 +68,9 @@
               </ion-label>
             </div>
             <div v-else-if="cell.value" :class="['ion-text-center', { tablet: !cell.isLast }]">
-              <ion-chip outline @click="editCell(row.view, cell.column)">
+              <ion-chip outline :class="{ 'ion-no-margin': cell.column.noRemove }" @click="editCell(row.view, cell.column)">
                 <ion-label>{{ cell.chipLabel }}</ion-label>
-                <ion-icon :icon="closeCircleOutline" @click.stop="removeCell(row.view, cell.column)" />
+                <ion-icon v-if="!cell.column.noRemove" :icon="closeCircleOutline" @click.stop="removeCell(row.view, cell.column)" />
               </ion-chip>
               <ion-label>
                 <p>{{ translate(cell.column.field) }}</p>
@@ -210,6 +211,7 @@ const mappedTotal = computed(() => group.value ? mappedCount(group.value, rowVie
 
 function warningText(warning: MappingWarning): string {
   if(warning.type === "duplicate") {return translate("Two mappings hold this value");}
+  if(warning.type === "notChecked") {return translate("Not checked: not an item of these types; check it in NetSuite");}
   const field = translate(NETSUITE_LIST_LABELS[warning.list]);
 
   return translate(warning.type === "inactive" ? "{field} {id} is inactive" : "{field} {id} is not in NetSuite", { field, id: warning.id });
@@ -245,13 +247,15 @@ const displayRows = computed(() => {
   if(!currentGroup) {return [];}
 
   return rowViews.value.map(view => {
+    const rowWarnings = warningsOf(currentGroup, view, listIndexes.value);
     const nameRecord = view.nameList ? listIndexes.value[view.nameList]?.get(view.id) : undefined;
     return {
       view,
       rowKey: view.rowKey,
       title: nameRecord?.name ?? view.name,
       subtitle: view.subtitle && view.subtitle !== (nameRecord?.name ?? view.name) ? view.subtitle : "",
-      warnings: warningsOf(currentGroup, view, listIndexes.value).map(warningText),
+      notes: rowWarnings.filter(warning => warning.type === "notChecked").map(warningText),
+      warnings: rowWarnings.filter(warning => warning.type !== "notChecked").map(warningText),
       columns: columnsOfRow(currentGroup, view).map((column, index, columns) => {
         const setter = setterOf(column, view.id);
         const value = view.cells[column.kindId].value;
