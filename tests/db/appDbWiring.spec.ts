@@ -17,7 +17,8 @@ describe("Company app database wiring", () => {
         shopifyPendingFulfillmentStatus: "shopifyPendingFulfillment",
         netSuiteReviewFacilities: "netSuiteReviewLocations",
         netSuiteAccountFeatures: "netSuiteReviewSharing",
-        netSuiteReviewUnknownDepartments: "netSuiteReviewDepartments",
+        netSuiteReviewDepartmentParties: "netSuiteReviewDepartments",
+        netSuiteReviewDepartmentMappings: "netSuiteReviewDepartments",
       },
       unfilled: {
         users: "declared when the old cache was ported; nothing registers, fills or reads it",

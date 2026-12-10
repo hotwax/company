@@ -176,7 +176,6 @@ export const NETSUITE_ORDERS_SETUP_DOMAIN = "netSuiteOrdersSetup";
 export const NETSUITE_ORDERS_SETUP_LIST_DOMAIN = "netSuiteOrdersSetupList";
 export const NETSUITE_SUBSIDIARIES_DOMAIN = "netSuiteSubsidiaries";
 export const NETSUITE_COMPANY_SETUP_DOMAIN = "netSuiteCompanySetup";
-export const NETSUITE_REVIEW_SUBSIDIARIES_DOMAIN = "netSuiteReviewSubsidiaries";
 export const NETSUITE_REVIEW_LOCATIONS_DOMAIN = "netSuiteReviewLocations";
 export const NETSUITE_REVIEW_DEPARTMENTS_DOMAIN = "netSuiteReviewDepartments";
 export const NETSUITE_REVIEW_SHARING_DOMAIN = "netSuiteReviewSharing";

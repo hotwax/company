@@ -62,7 +62,7 @@
               <p v-if="subsidiary.status === 'SET_UP' || subsidiary.locationCount">
                 {{ translate(subsidiary.locationCount === 1 ? "Owns 1 location" : "Owns {count} locations", { count: subsidiary.locationCount }) }}
               </p>
-              <p v-if="subsidiary.status === 'ROLE_MISSING'"><ion-text color="warning">{{ translate("An organization holds this id, but it has no Subsidiary role.") }}</ion-text></p>
+              <p v-if="subsidiary.status === 'DIFFERS'"><ion-text color="warning">{{ translate("The OMS company does not match NetSuite.") }}</ion-text></p>
               <p v-if="subsidiary.status === 'DUPLICATE'"><ion-text color="warning">{{ translate("More than one organization holds this id.") }}</ion-text></p>
               <p v-if="subsidiary.isInactive === 'Y'">{{ translate("Inactive in NetSuite") }}</p>
             </ion-label>
@@ -293,8 +293,8 @@ const { addNetSuiteId: addDiscountNetSuiteId, updateNetSuiteId: updateDiscountNe
 
 const { netSuiteProductStore } = useNetSuiteProductStore();
 
-const SUBSIDIARY_STATUS_LABELS: Record<string, string> = { SET_UP: "Set up", ROLE_MISSING: "Not set up", DUPLICATE: "Not set up", NOT_SET_UP: "Not set up", SKIPPED: "Skipped (accounting only)" };
-const SUBSIDIARY_STATUS_COLORS: Record<string, string> = { SET_UP: "success", ROLE_MISSING: "warning", DUPLICATE: "danger", NOT_SET_UP: "warning", SKIPPED: "medium" };
+const SUBSIDIARY_STATUS_LABELS: Record<string, string> = { SET_UP: "Set up", DIFFERS: "Not set up", DUPLICATE: "Not set up", NOT_SET_UP: "Not set up", SKIPPED: "Skipped (accounting only)" };
+const SUBSIDIARY_STATUS_COLORS: Record<string, string> = { SET_UP: "success", DIFFERS: "warning", DUPLICATE: "danger", NOT_SET_UP: "warning", SKIPPED: "medium" };
 
 const { isLoading: isConnectionLoading, accountId: netSuiteAccountId, isSandbox } = useNetSuiteConnection();
 const { subsidiaries, isLoading: isSubsidiariesLoading, loadError: subsidiariesLoadError } = useNetSuiteSubsidiaries();

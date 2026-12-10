@@ -81,8 +81,8 @@ import { companyDb } from "@/db/companyDb";
 import { activateSyncDomains, createSyncDomainOwner, deactivateSyncDomains } from "@/db/appDbSync";
 import { NETSUITE_ORDERS_SETUP_LIST_DOMAIN, NETSUITE_REVIEW_LOCATIONS_DOMAIN, NETSUITE_STEP_LIST_PAGE } from "@/config/appSyncConfig";
 import { askNetSuiteBySku, refreshSetupLists, saveSetupListNetSuiteId } from "@/composables/useNetSuiteOrdersFlow";
-import { REFUSAL_REASONS, useNetSuiteSetupReview, useNetSuiteSetupReviewSave } from "@/composables/useNetSuiteSetupReview";
-import SelectNetSuiteLocationModal from "@/components/netsuite-setup-review/SelectNetSuiteLocationModal.vue";
+import { useNetSuiteSetupReview, useNetSuiteSetupReviewSave } from "@/composables/useNetSuiteSetupReview";
+import SelectNetSuiteRecordModal from "@/components/netsuite-setup-review/SelectNetSuiteRecordModal.vue";
 import { NETSUITE_ORDERS_SETUP_LISTS } from "@/config/netSuiteOrdersSetup";
 
 const props = defineProps<{ productStoreId: string; list: string }>();
@@ -110,20 +110,24 @@ const activate = () => activateSyncDomains([
 ], SYNC_OWNER);
 
 const { locationSections } = useNetSuiteSetupReview();
-const { save: saveReview } = useNetSuiteSetupReviewSave();
+const { saveFacilityLocation } = useNetSuiteSetupReviewSave();
 const unusedNetSuiteLocations = computed(() => locationSections.value.unused);
 const isSavingLocation = ref(false);
 
 async function pickNetSuiteLocation(record: any) {
   const modal = await modalController.create({
-    component: SelectNetSuiteLocationModal,
+    component: SelectNetSuiteRecordModal,
     componentProps: {
+      title: "Select NetSuite location",
       facilityName: record.recordName || record.recordId,
-      locations: unusedNetSuiteLocations.value.map((location: any) => ({ netSuiteLocationId: location.netSuiteLocationId, name: location.name })),
+      note: "NetSuite locations that no OMS location uses yet",
+      searchPlaceholder: "Search NetSuite locations",
+      emptyText: "No NetSuite locations found",
+      records: unusedNetSuiteLocations.value.map((location: any) => ({ netSuiteId: location.netSuiteLocationId, name: location.name })),
     },
   });
   modal.onDidDismiss().then(({ data }: any) => {
-    if (data?.netSuiteLocationId) void saveNetSuiteLocation(record, data.netSuiteLocationId);
+    if (data?.netSuiteId) void saveNetSuiteLocation(record, data.netSuiteId);
   });
   await modal.present();
 }
@@ -131,16 +135,8 @@ async function pickNetSuiteLocation(record: any) {
 async function saveNetSuiteLocation(record: any, netSuiteLocationId: string) {
   isSavingLocation.value = true;
   try {
-    const { refusedRows } = await saveReview({ subsidiaryIds: [], locationIds: [], departmentIds: [], locationPicks: [{ netSuiteLocationId, facilityId: record.recordId }] });
-    if (refusedRows.length) {
-      commonUtil.showToast(`${translate("Nothing was saved.")} ${refusedRows.map((row: any) => translate(REFUSAL_REASONS[row.reason] ?? row.reason)).join(" ")}`);
-    } else {
-      commonUtil.showToast(translate("NetSuite ID updated"));
-    }
-    await refreshSetupLists();
-  } catch (error) {
-    logger.error(error);
-    commonUtil.showToast(`${translate("Nothing was saved.")} ${commonUtil.getErrorMessage(error)}`);
+    const isSaved = await saveFacilityLocation({ facilityId: record.recordId, facilityName: record.recordName }, netSuiteLocationId);
+    if (isSaved) await refreshSetupLists();
   } finally {
     isSavingLocation.value = false;
   }
