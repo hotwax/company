@@ -75,10 +75,15 @@
                 <p>{{ translate(cell.column.field) }}</p>
               </ion-label>
             </div>
-            <ion-button v-else size="small" fill="outline" :class="{ tablet: !cell.isLast }" @click="editCell(row.view, cell.column)">
-              <ion-icon :icon="addOutline" />
-              <ion-label>{{ translate(cell.addLabel) }}</ion-label>
-            </ion-button>
+            <div v-else :class="['ion-text-center', { tablet: !cell.isLast }]">
+              <ion-button size="small" fill="outline" @click="editCell(row.view, cell.column)">
+                <ion-icon :icon="addOutline" />
+                <ion-label>{{ translate(cell.addLabel) }}</ion-label>
+              </ion-button>
+              <ion-label v-if="cell.column.optional">
+                <p>{{ translate("Not set") }}</p>
+              </ion-label>
+            </div>
           </template>
         </div>
 

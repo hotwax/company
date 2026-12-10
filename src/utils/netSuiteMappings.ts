@@ -51,6 +51,7 @@ export interface MappingColumn {
   field: string;
   setter: ValueSetter;
   storedAs: StoredAs;
+  optional?: boolean;
   rowSetters?: Record<string, ValueSetter>;
 }
 
@@ -225,8 +226,8 @@ export const MAPPING_GROUPS: MappingGroup[] = [
     detail: "The tax on each order and return of a facility, and whether NetSuite ships its orders.",
     searchPlaceholder: "Search facilities",
     columns: [
-      { kindId: "FACILITY_TAX_CODE", field: "NetSuite tax code", setter: pick("taxCodes"), storedAs: { facilityIdentification: "NETSUITE_DEFAULT_TAX_CODE" } },
-      { kindId: "TAX_VARIANCE_ITEM", field: "NetSuite tax variance item", setter: pick("items"), storedAs: { facilityIdentification: "NETSUITE_TAX_VARIANCE_ITEM" } },
+      { kindId: "FACILITY_TAX_CODE", field: "NetSuite tax code", setter: pick("taxCodes"), storedAs: { facilityIdentification: "NETSUITE_DEFAULT_TAX_CODE" }, optional: true },
+      { kindId: "TAX_VARIANCE_ITEM", field: "NetSuite tax variance item", setter: pick("items"), storedAs: { facilityIdentification: "NETSUITE_TAX_VARIANCE_ITEM" }, optional: true },
       { kindId: "NETSUITE_WAREHOUSE", field: "Ships in NetSuite", setter: checkbox, storedAs: "warehouseGroup" }
     ],
     rowSets: [{ source: "physicalFacilities", kindIds: ["FACILITY_TAX_CODE", "TAX_VARIANCE_ITEM", "NETSUITE_WAREHOUSE"] }]
@@ -287,6 +288,7 @@ export const MAPPING_GROUPS: MappingGroup[] = [
       field: "Setting value",
       setter: typed,
       storedAs: "mappingRows",
+      optional: true,
       rowSetters: {
         NoOrderLocationId: pick("locations"),
         NoOrderDepartmentId: pick("departments"),
@@ -357,7 +359,7 @@ export const columnsOfRow = (group: MappingGroup, row: MappingRowView): MappingC
   group.columns.filter(column => row.kindIds.includes(column.kindId));
 
 export const isUnmapped = (group: MappingGroup, row: MappingRowView): boolean =>
-  columnsOfRow(group, row).some(column => setterOf(column, row.id).type !== "checkbox" && !row.cells[column.kindId].value);
+  columnsOfRow(group, row).some(column => !column.optional && setterOf(column, row.id).type !== "checkbox" && !row.cells[column.kindId].value);
 
 export const sortUnmappedFirst = (group: MappingGroup, rows: MappingRowView[]): MappingRowView[] =>
   [...rows].sort((a, b) =>
