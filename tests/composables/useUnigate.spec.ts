@@ -128,6 +128,30 @@ describe("useUnigate composable", () => {
     );
   });
 
+  it("makes a second caller wait for a read that is still running", async () => {
+    apiMock.mockImplementation(async () => ({ data: [{ carrierConfigId: "M9" }] }));
+    const { fetchShippingCarrierConfigs } = await import("@/composables/useUnigate");
+
+    const [first, second] = await Promise.all([fetchShippingCarrierConfigs(true), fetchShippingCarrierConfigs()]);
+
+    expect(second).toEqual(first);
+    expect(second).toHaveLength(1);
+    apiMock.mockReset();
+  });
+
+  it("reads carrier configurations from poorti and refuses to add over an existing row", async () => {
+    const row = { carrierConfigId: "M7", carrierPartyId: "FEDEX", productStoreId: "STORE", gatewayAuthId: "A" };
+    apiMock.mockImplementation(async ({ method }: any) => ({ data: method === "get" ? [row] : {} }));
+    const { saveCarrierStoreConfig } = await import("@/composables/useUnigate");
+
+    await expect(saveCarrierStoreConfig({ carrierPartyId: "FEDEX", productStoreId: "STORE", gatewayAuthId: "B" }))
+      .rejects.toThrow("These settings already exist");
+
+    expect(apiMock).toHaveBeenCalledWith(expect.objectContaining({ url: "poorti/carrierConfigs", method: "get" }));
+    expect(apiMock).not.toHaveBeenCalledWith(expect.objectContaining({ method: "post" }));
+    apiMock.mockReset();
+  });
+
   it("derives carrier readiness with matching auths and store configs", async () => {
     apiMock
       .mockResolvedValueOnce({

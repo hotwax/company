@@ -183,6 +183,21 @@ export function useCurrencies() {
   return { currencies: records, hydrated };
 }
 
+/** Enum values for a type that is only known while the screen is open. */
+export function useEnumOptions() {
+  const seed = useSeedData();
+
+  return (enumTypeId: string) => [...seed.enumsByType(enumTypeId)]
+    .sort((left: any, right: any) => (left.sequenceNum ?? 0) - (right.sequenceNum ?? 0))
+    .map((row: any) => ({ value: String(row.enumCode || row.enumId), label: String(row.description || row.enumCode) }));
+}
+
+/** Weight units (UOMs of type UT_WEIGHT_MEASURE), cached at login. */
+export function useWeightUoms() {
+  const { records } = sortedTypes(companyDb.tables.weightUoms);
+  return { weightUoms: records };
+}
+
 export function useShipmentMethodTypes() {
   const seed = useSeedData();
   return { shipmentMethodTypes: computed(() => [...seed.shipmentMethodTypes()].sort(byDescription)) };

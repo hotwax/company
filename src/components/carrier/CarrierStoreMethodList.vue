@@ -14,27 +14,6 @@
         </ion-item>
 
         <div class="tablet">
-          <ion-chip
-            v-if="associationFor(method)?.shipmentGatewayConfigId"
-            outline
-            :disabled="disabled || associationPending(method)"
-            @click.stop="updateShipmentGatewayConfigId(method)"
-          >
-            <ion-label>{{ getGatewayConfigDescription(associationFor(method)?.shipmentGatewayConfigId) }}</ion-label>
-          </ion-chip>
-          <ion-chip
-            v-else
-            :disabled="!associationFor(method) || disabled || associationPending(method)"
-            outline
-            @click.stop="updateShipmentGatewayConfigId(method)"
-          >
-            <ion-icon :icon="addCircleOutline" />
-            <ion-label>{{ translate("gateway") }}</ion-label>
-          </ion-chip>
-          <ion-note class="config-label">{{ translate("gateway") }}</ion-note>
-        </div>
-
-        <div class="tablet">
           <ion-toggle
             :aria-label="translate('Require tracking for {method}', {
               method: method.description || method.shipmentMethodTypeId,
@@ -69,20 +48,15 @@
 import { translate } from "@common";
 import {
   IonCheckbox,
-  IonChip,
-  IonIcon,
   IonItem,
   IonLabel,
   IonNote,
   IonToggle,
-  alertController,
 } from "@ionic/vue";
-import { addCircleOutline } from "ionicons/icons";
 import type {
   CarrierShipmentMethod,
   ProductStoreShipmentMethod,
 } from "@/composables/useCarriers";
-import { useShipmentGatewayConfigs } from "@/composables/useCarriers";
 
 const props = withDefaults(defineProps<{
   store: Record<string, any>;
@@ -106,14 +80,7 @@ const emit = defineEmits<{
     association: ProductStoreShipmentMethod;
     required: boolean;
   }): void;
-  (event: "update-gateway", payload: {
-    method: CarrierShipmentMethod;
-    association: ProductStoreShipmentMethod;
-    shipmentGatewayConfigId?: string;
-  }): void;
 }>();
-
-const { configs, getGatewayConfigDescription } = useShipmentGatewayConfigs();
 
 function associationFor(method: CarrierShipmentMethod) {
   return props.associations.find((association) =>
@@ -172,57 +139,13 @@ function emitTracking(
     required: Boolean(event.detail.checked),
   });
 }
-
-const updateShipmentGatewayConfigId = async (method: CarrierShipmentMethod) => {
-  const association = associationFor(method);
-  if (!association) return;
-
-  const currentConfigId = association.shipmentGatewayConfigId;
-  const configOptions = configs.value.map((config) => ({
-    type: "radio" as const,
-    label: config.description || config.shipmentGatewayConfigId,
-    value: config.shipmentGatewayConfigId,
-    checked: config.shipmentGatewayConfigId === currentConfigId,
-  }));
-
-  const alert = await alertController.create({
-    header: translate("Edit gateway"),
-    inputs: configOptions,
-    buttons: [
-      {
-        text: translate("Clear"),
-        handler: () => {
-          emit("update-gateway", {
-            method,
-            association,
-            shipmentGatewayConfigId: "",
-          });
-        },
-      },
-      { text: translate("Cancel"), role: "cancel" },
-      {
-        text: translate("Confirm"),
-        handler: (data) => {
-          if (data && data !== currentConfigId) {
-            emit("update-gateway", {
-              method,
-              association,
-              shipmentGatewayConfigId: data,
-            });
-          }
-        },
-      },
-    ],
-  });
-  await alert.present();
-};
 </script>
 
 <style scoped>
 .list-item {
-  --columns-desktop: 5;
+  --columns-desktop: 4;
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 60px;
+  grid-template-columns: 2fr 1fr 60px;
   align-items: center;
   gap: var(--spacer-sm);
 }

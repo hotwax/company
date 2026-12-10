@@ -1,7 +1,9 @@
 import { computed, reactive, ref, type Ref, unref } from "vue";
-import { api, commonUtil, logger } from "@common";
+import { api, commonUtil, logger, translate } from "@common";
 import { refreshAfterMutation } from "@/db/appDbSync";
 import { onSessionCleared } from "./sessionScope";
+import { carrierConfigsFor, isGatewayForCarrier } from "@/utils/shippingGateway";
+import { CacheReconciliationError } from "@/utils/db/cacheReconciliationError";
 
 const log = {
   error: (...args: any[]) => (typeof logger !== "undefined" && logger?.error ? logger.error(...args) : console.error(...args)),
@@ -71,15 +73,8 @@ export type ShippingCarrierBillingConfig = {
 
 type FetchStatus = "none" | "pending" | "success" | "error";
 
-const DEFAULT_GATEWAY_CONFIGS: ShippingGatewayConfig[] = [
-  { shippingGatewayConfigId: "FEDEX", description: "FedEx Web Services / REST" },
-  { shippingGatewayConfigId: "UPS", description: "UPS REST API" },
-  { shippingGatewayConfigId: "CANADAPOST", description: "Canada Post" },
-  { shippingGatewayConfigId: "SHIPHAWK", description: "ShipHawk" },
-  { shippingGatewayConfigId: "DRIVIN", description: "DrivIn" },
-  { shippingGatewayConfigId: "PUROLATOR", description: "Purolator" },
-  { shippingGatewayConfigId: "C807", description: "C807 Express" },
-];
+const CARRIER_CONFIG_PAGE_SIZE = 250;
+const CARRIER_CONFIG_MAX_PAGES = 40;
 
 const unwrapList = (data: any, key?: string): any[] => {
   if (Array.isArray(data)) return data;
@@ -92,6 +87,18 @@ function assertUnigateMutation(response: any): void {
   if (commonUtil.hasError(response)) {
     throw response;
   }
+}
+
+/** Runs reads one after another, so no caller gets the state of a read that is still running. */
+function queued<T>(read: (force: boolean) => Promise<T>) {
+  let last: Promise<unknown> = Promise.resolve();
+
+  return (force = false): Promise<T> => {
+    const next = last.then(() => read(force));
+    last = next.catch(() => undefined);
+
+    return next;
+  };
 }
 
 const state = reactive({
@@ -127,8 +134,7 @@ onSessionCleared(() => {
 // Remote Tenant Reads & Writes
 // =============================================================================================
 
-export async function fetchUnigateRemoteConfig(force = false): Promise<UnigateRemoteConfig | null> {
-  if (status.config === "pending") return state.unigateConfig;
+export const fetchUnigateRemoteConfig = queued(async (force): Promise<UnigateRemoteConfig | null> => {
   if (!force && status.config === "success" && state.unigateConfig) return state.unigateConfig;
 
   status.config = "pending";
@@ -160,7 +166,7 @@ export async function fetchUnigateRemoteConfig(force = false): Promise<UnigateRe
     status.config = "error";
     return null;
   }
-}
+});
 
 export async function updateUnigateConnection(payload: {
   sendUrl: string;
@@ -199,8 +205,7 @@ export async function updateUnigateConnection(payload: {
 // Shipping Gateway Configs (Providers)
 // =============================================================================================
 
-export async function fetchShippingGatewayConfigs(force = false): Promise<ShippingGatewayConfig[]> {
-  if (status.gatewayConfigs === "pending") return state.shippingGatewayConfigs;
+export const fetchShippingGatewayConfigs = queued(async (force): Promise<ShippingGatewayConfig[]> => {
   if (!force && status.gatewayConfigs === "success" && state.shippingGatewayConfigs.length > 0) {
     return state.shippingGatewayConfigs;
   }
@@ -211,23 +216,21 @@ export async function fetchShippingGatewayConfigs(force = false): Promise<Shippi
       url: "oms/shipping/gatewayConfigs",
       method: "get",
     });
-    const list = unwrapList(resp.data, "shipGatewayConfigList");
-    state.shippingGatewayConfigs = list.length > 0 ? list : DEFAULT_GATEWAY_CONFIGS;
+    assertUnigateMutation(resp);
+    state.shippingGatewayConfigs = unwrapList(resp.data, "shipGatewayConfigList");
     status.gatewayConfigs = "success";
   } catch (err) {
-    log.warn("Failed to fetch shippingGatewayConfigs from server, using default registry", err);
-    state.shippingGatewayConfigs = DEFAULT_GATEWAY_CONFIGS;
-    status.gatewayConfigs = "success";
+    log.error("Failed to fetch shippingGatewayConfigs", err);
+    status.gatewayConfigs = "error";
   }
   return state.shippingGatewayConfigs;
-}
+});
 
 // =============================================================================================
 // Shipping Gateway Auths (Carrier Credentials)
 // =============================================================================================
 
-export async function fetchShippingGatewayAuths(force = false): Promise<ShippingGatewayAuth[]> {
-  if (status.auths === "pending") return state.shippingGatewayAuths;
+export const fetchShippingGatewayAuths = queued(async (force): Promise<ShippingGatewayAuth[]> => {
   if (!force && status.auths === "success" && state.shippingGatewayAuths.length > 0) {
     return state.shippingGatewayAuths;
   }
@@ -238,19 +241,22 @@ export async function fetchShippingGatewayAuths(force = false): Promise<Shipping
       url: "oms/shipping/gatewayAuths",
       method: "get",
     });
-    state.shippingGatewayAuths = unwrapList(resp.data, "shipAuthList");
+    assertUnigateMutation(resp);
+    // Unigate returns every column; secrets are dropped here so they never reach app state.
+    state.shippingGatewayAuths = unwrapList(resp.data, "shipAuthList")
+      .map(({ password: _password, publicKey: _publicKey, ...auth }: any) => auth);
     status.auths = "success";
   } catch (err) {
     log.error("Failed to fetch shippingGatewayAuths", err);
     status.auths = "error";
   }
   return state.shippingGatewayAuths;
-}
+});
 
 export async function createShippingGatewayAuth(data: {
   shippingGatewayAuthId?: string;
   shippingGatewayConfigId: string;
-  description: string;
+  description?: string;
   baseUrl?: string;
   username?: string;
   password?: string;
@@ -295,26 +301,41 @@ export async function deleteShippingGatewayAuth(shippingGatewayAuthId: string): 
 // Shipping Carrier Configurations (OMS Carrier to Unigate Mappings)
 // =============================================================================================
 
-export async function fetchShippingCarrierConfigs(force = false): Promise<ShippingCarrierConfig[]> {
-  if (status.carrierConfigs === "pending") return state.shippingCarrierConfigs;
+export const fetchShippingCarrierConfigs = queued(async (force): Promise<ShippingCarrierConfig[]> => {
   if (!force && status.carrierConfigs === "success" && state.shippingCarrierConfigs.length > 0) {
     return state.shippingCarrierConfigs;
   }
 
   status.carrierConfigs = "pending";
   try {
-    const resp = await safeApi({
-      url: "oms/shipping/carrierConfigs",
-      method: "get",
-    });
-    state.shippingCarrierConfigs = unwrapList(resp.data, "carrierConfigList");
+    // Read from poorti: the oms/shipping list hides rows without a tenantPartyId, which label
+    // generation still uses. Writes stay on oms/shipping so new rows are stamped with the tenant.
+    const rows: ShippingCarrierConfig[] = [];
+    let complete = false;
+    for(let pageIndex = 0; pageIndex < CARRIER_CONFIG_MAX_PAGES; pageIndex++) {
+      const resp = await safeApi({
+        url: "poorti/carrierConfigs",
+        method: "get",
+        params: { pageIndex, pageSize: CARRIER_CONFIG_PAGE_SIZE },
+      });
+      assertUnigateMutation(resp);
+      const page: any = Array.isArray(resp.data) ? resp.data : resp.data?.carrierConfigList;
+      if(!Array.isArray(page)) {throw new Error("Unsupported carrier configuration response");}
+      rows.push(...page);
+      if(page.length < CARRIER_CONFIG_PAGE_SIZE) {
+        complete = true;
+        break;
+      }
+    }
+    if(!complete) {throw new Error("Carrier configuration list is incomplete");}
+    state.shippingCarrierConfigs = rows;
     status.carrierConfigs = "success";
   } catch (err) {
     log.error("Failed to fetch shippingCarrierConfigs", err);
     status.carrierConfigs = "error";
   }
   return state.shippingCarrierConfigs;
-}
+});
 
 export async function saveShippingCarrierConfig(data: ShippingCarrierConfig): Promise<void> {
   const response: any = await safeApi({
@@ -324,6 +345,27 @@ export async function saveShippingCarrierConfig(data: ShippingCarrierConfig): Pr
   });
   assertUnigateMutation(response);
   await fetchShippingCarrierConfigs(true);
+  // The row is saved; callers must not offer to create it again.
+  if(status.carrierConfigs === "error") {
+    throw new CacheReconciliationError("shippingCarrierConfig", { carrierConfigId: data.carrierConfigId });
+  }
+}
+
+/**
+ * Saves one carrier configuration. The entity has no unique key on carrier, store and facility, so a
+ * new row first re-reads the list and refuses to add a second, or to replace one it was not shown.
+ */
+export async function saveCarrierStoreConfig(data: ShippingCarrierConfig): Promise<void> {
+  if(!data.carrierConfigId) {
+    const rows = await fetchShippingCarrierConfigs(true);
+    if(status.carrierConfigs === "error") {
+      throw new Error(translate("Existing carrier configurations could not be read."));
+    }
+    if(carrierConfigsFor(rows, data.carrierPartyId, data.productStoreId, data.facilityId || "").length) {
+      throw new Error(translate("These settings already exist. Edit them instead."));
+    }
+  }
+  await saveShippingCarrierConfig(data);
 }
 
 export async function deleteShippingCarrierConfig(carrierConfigId: string): Promise<void> {
@@ -333,6 +375,18 @@ export async function deleteShippingCarrierConfig(carrierConfigId: string): Prom
   });
   assertUnigateMutation(response);
   await fetchShippingCarrierConfigs(true);
+}
+
+/** Deletes a credential only after a fresh read shows that no shipping setting uses it. */
+export async function deleteUnusedGatewayAuth(shippingGatewayAuthId: string): Promise<void> {
+  const rows = await fetchShippingCarrierConfigs(true);
+  if(status.carrierConfigs === "error") {
+    throw new Error(translate("Existing carrier configurations could not be read."));
+  }
+  if(rows.some((row) => row.gatewayAuthId === shippingGatewayAuthId)) {
+    throw new Error(translate("Choose other credentials in the shipping settings that use these before deleting them."));
+  }
+  await deleteShippingGatewayAuth(shippingGatewayAuthId);
 }
 
 // =============================================================================================
@@ -432,30 +486,25 @@ export function useUnigate() {
 }
 
 export function useCarrierUnigateReadiness(carrierPartyIdRef: Ref<string | undefined> | string) {
-  const { isConfigured, shippingGatewayAuths, shippingCarrierConfigs } = useUnigate();
+  const { isConfigured, shippingGatewayConfigs, shippingGatewayAuths, shippingCarrierConfigs } = useUnigate();
 
   const carrierPartyId = computed(() => unref(carrierPartyIdRef));
-
-  const matchingAuths = computed(() => {
-    const party = (carrierPartyId.value || "").toUpperCase();
-    if (!party) return [];
-    return shippingGatewayAuths.value.filter((auth) => {
-      const configId = (auth.shippingGatewayConfigId || "").toUpperCase();
-      const authId = (auth.shippingGatewayAuthId || "").toUpperCase();
-      const desc = (auth.description || "").toUpperCase();
-      return (
-        configId.includes(party) ||
-        party.includes(configId) ||
-        authId.includes(party) ||
-        desc.includes(party)
-      );
-    });
-  });
 
   const carrierConfigs = computed(() => {
     const party = carrierPartyId.value;
     if (!party) return [];
     return shippingCarrierConfigs.value.filter((cfg) => cfg.carrierPartyId === party);
+  });
+
+  const matchingAuths = computed(() => {
+    const used = new Set(carrierConfigs.value.map((cfg) => cfg.gatewayAuthId));
+    // A carrier that is not a gateway itself (an aggregator labels it) can use any credential.
+    const gateways = shippingGatewayConfigs.value;
+    if (gateways.length && !gateways.some((cfg) => isGatewayForCarrier(cfg.shippingGatewayConfigId, carrierPartyId.value))) {
+      return shippingGatewayAuths.value;
+    }
+    return shippingGatewayAuths.value.filter((auth) =>
+      used.has(auth.shippingGatewayAuthId) || isGatewayForCarrier(auth.shippingGatewayConfigId, carrierPartyId.value));
   });
 
   const tenantStatus = computed<"ready" | "loading" | "unavailable">(() => {

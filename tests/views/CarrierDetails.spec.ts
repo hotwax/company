@@ -96,6 +96,14 @@ vi.mock("@/composables/useCarriers", () => ({
     harness.resequenceCarrierShipmentMethods(...args),
 }));
 
+vi.mock("@/components/carrier/CarrierAccountReadiness.vue", () => ({
+  default: { name: "CarrierAccountReadiness", props: ["carrierPartyId", "productStores", "disabled"], template: "<div />" },
+}));
+
+vi.mock("@/components/carrier/CarrierStoreShippingConfig.vue", () => ({
+  default: { name: "CarrierStoreShippingConfig", props: ["carrierPartyId", "productStoreId", "disabled"], template: "<div />" },
+}));
+
 vi.mock("@/composables/useFacilities", () => ({
   setCarrierFacilityAssociation: (...args: any[]) =>
     harness.setCarrierFacilityAssociation(...args),
@@ -358,23 +366,25 @@ describe("CarrierDetails", () => {
     expect(isDisabled(buttonWithText(wrapper, "Edit"))).toBe(true);
   });
 
-  it("keeps cached sections and Klaviyo navigation inspectable when mutations are gated", async () => {
-    harness.hasDetailErrors.value = true;
-    harness.detailErrorMessages.value = ["Facility sync failed"];
+  it("hands the carrier's store and account sections the current carrier and mutation lock", async () => {
     harness.readyForMutation.value = false;
     const wrapper = await mountView();
     const segment = wrapper.getComponent(IonSegmentStub);
 
-    expect(segment.props("disabled")).toBe(false);
+    segment.vm.$emit("update:modelValue", "store:STORE_A");
+    await flushPromises();
+    expect(wrapper.getComponent({ name: "CarrierStoreShippingConfig" }).props()).toMatchObject({
+      carrierPartyId: "UPS",
+      productStoreId: "STORE_A",
+      disabled: true,
+    });
 
     segment.vm.$emit("update:modelValue", "account");
-    await nextTick();
-
-    const manageButton = buttonWithText(wrapper, "Manage Unigate in Klaviyo");
-    expect(isDisabled(manageButton)).toBe(false);
-    await manageButton.trigger("click");
-
-    expect(harness.push).toHaveBeenCalledWith({ path: "/klaviyo" });
+    await flushPromises();
+    expect(wrapper.getComponent({ name: "CarrierAccountReadiness" }).props()).toMatchObject({
+      carrierPartyId: "UPS",
+      disabled: true,
+    });
   });
 
   it("shows one retry for detail errors and stays fail-closed until it succeeds", async () => {
@@ -508,18 +518,6 @@ describe("CarrierDetails", () => {
     expect(harness.setCarrierFacilityAssociation).toHaveBeenLastCalledWith({
       partyId: "UPS", facilityId: "WH_2", enabled: true,
     });
-  });
-
-  it("routes account setup intent to Klaviyo without exposing gateway edits", async () => {
-    const wrapper = await mountView();
-    const segment = wrapper.getComponent(IonSegmentStub);
-
-    segment.vm.$emit("update:modelValue", "account");
-    await nextTick();
-    await buttonWithText(wrapper, "Manage Unigate in Klaviyo").trigger("click");
-
-    expect(harness.push).toHaveBeenCalledWith({ path: "/klaviyo" });
-    expect(wrapper.find("ion-input").exists()).toBe(false);
   });
 });
 

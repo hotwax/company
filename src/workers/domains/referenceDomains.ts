@@ -243,8 +243,9 @@ defineSnapshotDomain({
     { name: "status", table: "statuses", label: "Statuses", listUrl: "oms/statuses" },
     { name: "userGroup", table: "userGroups", label: "User groups", listUrl: "admin/userGroups" },
     { name: "productType", table: "productTypes", label: "Product types", listUrl: "oms/products/productTypes" },
-    // `admin/uoms` covers every unit of measure; only the currency ones are wanted here.
+    // `admin/uoms` covers every unit of measure; each table takes one type.
     { name: "currency", table: "currencies", label: "Currencies", listUrl: "admin/uoms", listParams: { uomTypeEnumId: "UT_CURRENCY_MEASURE" } },
+    { name: "weightUom", table: "weightUoms", label: "Weight units", listUrl: "admin/uoms", listParams: { uomTypeEnumId: "UT_WEIGHT_MEASURE" } },
     { name: "systemMessageType", table: "systemMessageTypes", label: "System message types", listUrl: "admin/systemMessages/types" },
   ].map((lookup) =>
     defineSnapshotDomain({

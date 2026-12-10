@@ -1,231 +1,202 @@
 <template>
   <section data-testid="carrier-account-readiness">
-    <ion-list>
-      <ion-item lines="full">
+    <ion-item v-if="!loaded" lines="none" data-testid="carrier-account-loading">
+      <ion-label><ion-skeleton-text animated style="width: 60%" /></ion-label>
+    </ion-item>
+
+    <ion-item v-else-if="failed" lines="none" data-testid="carrier-account-credentials-error">
+      <ion-label color="danger" class="ion-text-wrap">{{ translate("Unable to load carrier credentials.") }}</ion-label>
+      <ion-button slot="end" fill="outline" @click="load()">{{ translate("Retry") }}</ion-button>
+    </ion-item>
+
+    <template v-else>
+    <ion-list data-testid="carrier-account-checklist">
+      <ion-list-header>
+        <ion-label>{{ translate("Setup") }}</ion-label>
+      </ion-list-header>
+
+      <ion-item>
         <ion-label class="ion-text-wrap">
-          {{ translate("Account readiness") }}
-          <p>
-            {{ translate("Manage Unigate connection, carrier credentials, and store configurations for this carrier.") }}
-          </p>
+          {{ translate("Unigate connection") }}
+          <p v-if="isConfigured">{{ translate("Tenant ID") }}: {{ tenantId }}</p>
+          <p v-else>{{ translate("Connect Unigate before adding credentials.") }}</p>
         </ion-label>
-        <ion-button
-          slot="end"
-          fill="outline"
-          :disabled="disabled"
-          @click="emit('open-klaviyo')"
-        >
-          {{ translate("Manage Unigate in Klaviyo") }}
+        <ion-badge slot="end" :color="isConfigured ? 'success' : 'warning'">
+          {{ isConfigured ? translate("Configured") : translate("Action required") }}
+        </ion-badge>
+        <ion-button slot="end" fill="clear" :disabled="disabled" @click="openConnectionModal()" data-testid="carrier-account-connection-btn">
+          {{ isConfigured ? translate("Edit") : translate("Connect") }}
         </ion-button>
       </ion-item>
 
-      <ion-item
-        v-for="item in readinessItems"
-        :key="item.key"
-      >
-        <ion-label class="ion-text-wrap">
-          {{ translate(item.label) }}
-          <p v-if="item.key === 'tenant' && remote?.internalId">
-            {{ translate("Tenant ID") }}: {{ remote.internalId }}
-          </p>
-        </ion-label>
-        <ion-chip slot="end" :color="chipColor(item.status)" outline>
-          <ion-label>{{ statusLabel(item.status) }}</ion-label>
-        </ion-chip>
+      <ion-item>
+        <ion-label>{{ translate("Carrier credentials") }}</ion-label>
+        <ion-badge slot="end" :color="matchingAuths.length ? 'success' : 'warning'">
+          {{ matchingAuths.length ? translate("Saved") : translate("Action required") }}
+        </ion-badge>
       </ion-item>
 
-      <ion-item v-if="readiness?.remote?.error" lines="none">
+      <ion-item>
         <ion-label class="ion-text-wrap">
-          <p>{{ translateCarrierAccountVerificationError(readiness.remote.error) }}</p>
+          {{ translate("Product stores") }}
+          <p>{{ translate("In each product store tab, set a store default to cover all its facilities, or set up facilities individually.") }}</p>
         </ion-label>
+        <ion-note slot="end">
+          {{ configurationCount }}
+        </ion-note>
       </ion-item>
     </ion-list>
 
-    <!-- In-Context Carrier Credentials -->
-    <div class="ion-padding-horizontal ion-padding-top readiness-action-section">
-      <div class="section-title-row">
-        <h3>{{ translate("Configured credentials") }}</h3>
-        <ion-button size="small" fill="outline" @click="openCreateAuthModal" data-testid="add-carrier-auth-btn">
+    <ion-list>
+      <ion-list-header>
+        <ion-label>{{ translate("Credentials") }}</ion-label>
+        <ion-button :disabled="disabled || !isConfigured" @click="openAuthModal()" data-testid="add-carrier-auth-btn">
           <ion-icon slot="start" :icon="addOutline" />
           {{ translate("Add credentials") }}
         </ion-button>
-      </div>
+      </ion-list-header>
 
-      <p v-if="matchingAuths.length === 0" class="text-muted ion-margin-bottom">
-        {{ translate("No credentials specifically matching this carrier found.") }}
-      </p>
+      <ion-item v-if="!matchingAuths.length" lines="none" data-testid="carrier-account-credentials-empty">
+        <ion-label class="ion-text-wrap">{{ translate("No credentials for this carrier") }}</ion-label>
+      </ion-item>
 
-      <ion-list v-else lines="inset">
-        <ion-item v-for="auth in matchingAuths" :key="auth.shippingGatewayAuthId">
-          <ion-label>
-            {{ auth.description || auth.shippingGatewayAuthId }}
-            <p>{{ translate("Auth ID") }}: {{ auth.shippingGatewayAuthId }} ({{ auth.shippingGatewayConfigId }})</p>
-          </ion-label>
-          <ion-chip slot="end" color="primary" outline>
-            <ion-label>{{ auth.shippingGatewayConfigId }}</ion-label>
-          </ion-chip>
-        </ion-item>
-      </ion-list>
-    </div>
-
-    <!-- In-Context Carrier Store Mappings -->
-    <div class="ion-padding-horizontal ion-padding-top readiness-action-section">
-      <div class="section-title-row">
-        <h3>{{ translate("Store mappings") }}</h3>
-        <ion-button size="small" fill="outline" @click="openCreateMappingModal" data-testid="add-carrier-mapping-btn">
-          <ion-icon slot="start" :icon="addOutline" />
-          {{ translate("Add mapping") }}
+      <ion-item v-for="auth in matchingAuths" v-else :key="auth.shippingGatewayAuthId" :data-testid="`carrier-account-auth-row-${auth.shippingGatewayAuthId}`">
+        <ion-label class="ion-text-wrap">
+          {{ auth.description || auth.shippingGatewayAuthId }}
+          <p>{{ auth.shippingGatewayConfigId }}</p>
+        </ion-label>
+        <ion-button slot="end" fill="clear" :disabled="disabled" :aria-label="translate('Edit')" @click="openAuthModal(auth)">
+          <ion-icon slot="icon-only" :icon="pencilOutline" />
         </ion-button>
-      </div>
-
-      <p v-if="carrierConfigs.length === 0" class="text-muted ion-margin-bottom">
-        {{ translate("No store mappings configured for this carrier.") }}
-      </p>
-
-      <ion-list v-else lines="inset">
-        <ion-item v-for="cfg in carrierConfigs" :key="cfg.carrierConfigId">
-          <ion-label>
-            {{ cfg.productStoreId }} <span v-if="cfg.facilityId">({{ translate("Facility") }}: {{ cfg.facilityId }})</span>
-            <p>{{ translate("Gateway Auth") }}: {{ cfg.gatewayAuthId }} | {{ translate("Account #") }}: {{ cfg.carrierAccountId || translate("N/A") }}</p>
-          </ion-label>
-          <ion-chip slot="end" color="secondary" outline>
-            <ion-label>{{ cfg.gatewayAuthId }}</ion-label>
-          </ion-chip>
-        </ion-item>
-      </ion-list>
-    </div>
+        <ion-button slot="end" fill="clear" color="danger" :disabled="disabled" :aria-label="translate('Delete')" @click="confirmDelete(auth)">
+          <ion-icon slot="icon-only" :icon="trashOutline" />
+        </ion-button>
+      </ion-item>
+    </ion-list>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import {
+  alertController,
+  IonBadge,
   IonButton,
-  IonChip,
   IonIcon,
   IonItem,
   IonLabel,
   IonList,
+  IonListHeader,
+  IonNote,
+  IonSkeletonText,
   modalController,
 } from "@ionic/vue";
-import { addOutline } from "ionicons/icons";
-import { translate } from "@common";
-import type {
-  CarrierReadiness,
-  CarrierReadinessStatus,
-} from "@/composables/useCarriers";
-import { translateCarrierAccountVerificationError } from "@/utils/errorPresentation";
-import { useCarrierUnigateReadiness, useUnigate } from "@/composables/useUnigate";
+import { addOutline, pencilOutline, trashOutline } from "ionicons/icons";
+import { commonUtil, logger, translate } from "@common";
+import {
+  deleteUnusedGatewayAuth,
+  fetchShippingCarrierConfigs,
+  fetchShippingGatewayAuths,
+  fetchShippingGatewayConfigs,
+  fetchUnigateRemoteConfig,
+  type ShippingGatewayAuth,
+  useCarrierUnigateReadiness,
+  useUnigate,
+} from "@/composables/useUnigate";
 import UnigateConnectionModal from "@/components/unigate/UnigateConnectionModal.vue";
 import CreateShippingGatewayAuthModal from "@/components/unigate/CreateShippingGatewayAuthModal.vue";
-import ShippingCarrierConfigModal from "@/components/unigate/ShippingCarrierConfigModal.vue";
 
 const props = withDefaults(defineProps<{
-  readiness: CarrierReadiness;
-  remote?: Record<string, any> | null;
+  carrierPartyId: string;
+  productStores?: Array<Record<string, any>>;
   disabled?: boolean;
 }>(), {
-  remote: null,
+  productStores: () => [],
   disabled: false,
 });
 
-const emit = defineEmits<{
-  (event: "open-klaviyo"): void;
-}>();
+const { isConfigured, tenantId, shippingCarrierConfigs, status } = useUnigate();
+const { matchingAuths, carrierConfigs } = useCarrierUnigateReadiness(computed(() => props.carrierPartyId));
 
-const { fetchShippingGatewayAuths, fetchShippingCarrierConfigs } = useUnigate();
-const { matchingAuths, carrierConfigs, tenantStatus, credentialStatus, storeLinkStatus, addressValidationStatus } =
-  useCarrierUnigateReadiness(computed(() => props.readiness.carrierPartyId));
+/** Counts stores once any has a store default; with only facility settings, counts those facilities. */
+const configurationCount = computed(() => {
+  const storeIds = props.productStores.map((store) => store.productStoreId);
+  const rows = carrierConfigs.value.filter((config) => storeIds.includes(config.productStoreId));
+  const facilityIds = new Set(rows.map((config) => config.facilityId).filter(Boolean));
 
-onMounted(() => {
-  fetchShippingGatewayAuths();
-  fetchShippingCarrierConfigs();
+  return facilityIds.size && rows.every((config) => config.facilityId)
+    ? translate("Facilities configured: {count}", { count: facilityIds.size })
+    : translate("{count} of {total} configured", {
+      count: new Set(rows.map((config) => config.productStoreId)).size,
+      total: storeIds.length,
+    });
 });
 
-const readinessItems = computed(() => [
-  {
-    key: "tenant",
-    label: "Unigate tenant",
-    status: props.readiness?.tenant ?? tenantStatus.value,
-  },
-  {
-    key: "credential",
-    label: "Carrier credentials",
-    status: props.readiness?.credential ?? credentialStatus.value,
-  },
-  {
-    key: "store-link",
-    label: "Product store link",
-    status: props.readiness?.storeLink ?? storeLinkStatus.value,
-  },
-  {
-    key: "automatic-address-validation",
-    label: "Automatic address validation",
-    status: props.readiness?.automaticAddressValidation ?? addressValidationStatus.value,
-  },
-]);
+/** Counts other carriers' settings too, since a change to the credential affects them all. */
+const isInUse = (auth: ShippingGatewayAuth) =>
+  shippingCarrierConfigs.value.some((config) => config.gatewayAuthId === auth.shippingGatewayAuthId);
 
-function statusLabel(status: CarrierReadinessStatus) {
-  const labels: Record<CarrierReadinessStatus, string> = {
-    loading: "Loading",
-    ready: "Ready",
-    "action-required": "Action required",
-    "verification-unavailable": "Verification unavailable",
-    "not-applicable": "Not applicable",
-  };
+const loaded = ref(false);
+const failed = computed(() =>
+  [status.value.config, status.value.auths, status.value.carrierConfigs].includes("error"));
 
-  return translate(labels[status] || status);
+async function load() {
+  loaded.value = false;
+  await Promise.all([
+    fetchUnigateRemoteConfig(true),
+    fetchShippingGatewayAuths(true),
+    fetchShippingGatewayConfigs(),
+    fetchShippingCarrierConfigs(true),
+  ]);
+  loaded.value = true;
 }
 
-function chipColor(status: CarrierReadinessStatus) {
-  if (status === "ready") return "success";
-  if (status === "action-required") return "warning";
-  if (status === "loading") return "medium";
-  return "medium";
-}
+onMounted(load);
 
 async function openConnectionModal() {
-  const modal = await modalController.create({
-    component: UnigateConnectionModal,
-  });
+  const modal = await modalController.create({ component: UnigateConnectionModal });
   await modal.present();
 }
 
-async function openCreateAuthModal() {
+async function openAuthModal(auth?: ShippingGatewayAuth) {
   const modal = await modalController.create({
     component: CreateShippingGatewayAuthModal,
     componentProps: {
-      defaultConfigId: props.readiness.carrierPartyId,
+      auth,
+      defaultConfigId: props.carrierPartyId,
+      inUse: auth ? isInUse(auth) : false,
     },
   });
   await modal.present();
 }
 
-async function openCreateMappingModal() {
-  const modal = await modalController.create({
-    component: ShippingCarrierConfigModal,
-    componentProps: {
-      defaultCarrierPartyId: props.readiness.carrierPartyId,
-    },
-  });
-  await modal.present();
+async function confirmDelete(auth: ShippingGatewayAuth) {
+  const alert = await alertController.create(isInUse(auth)
+    ? {
+      header: translate("Credentials in use"),
+      message: translate("Choose other credentials in the shipping settings that use these before deleting them."),
+      buttons: [{ text: translate("Close"), role: "cancel" }],
+    }
+    : {
+      header: translate("Delete carrier credentials?"),
+      message: translate("Are you sure you want to delete {id} from Unigate?", { id: auth.shippingGatewayAuthId }),
+      buttons: [
+        { text: translate("Cancel"), role: "cancel" },
+        {
+          text: translate("Delete"),
+          role: "destructive",
+          handler: () => {
+            void deleteUnusedGatewayAuth(auth.shippingGatewayAuthId)
+              .then(() => commonUtil.showToast(translate("Carrier credentials deleted successfully.")))
+              .catch((error) => {
+                logger.error(error);
+                commonUtil.showToast(`${translate("Failed to delete carrier credentials.")} ${commonUtil.getErrorMessage(error)}`);
+              });
+          },
+        },
+      ],
+    });
+  await alert.present();
 }
 </script>
-
-<style scoped>
-.readiness-action-section {
-  border-top: 1px solid var(--ion-color-light-shade);
-}
-
-.section-title-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--spacer-xs);
-}
-
-.section-title-row h3 {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0;
-}
-</style>

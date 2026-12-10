@@ -1,73 +1,85 @@
 // @vitest-environment jsdom
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@common", () => ({
-  logger: {
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn(),
-  },
-  translate: (key: string, values: Record<string, unknown> = {}) =>
-    Object.entries(values).reduce(
-      (message, [name, value]) => message.replace(`{${name}}`, String(value)),
-      key,
-    ),
-}));
+const apiMock = vi.fn(async ({ url }: { url: string }): Promise<any> => {
+  if(url === "oms/systemMessageRemotes") {
+    return { data: { systemMessageRemoteList: [{ systemMessageRemoteId: "UNIGATE_CONFIG", internalId: "tenant-1", sendUrl: "https://unigate.test" }] } };
+  }
+  if(url === "oms/shipping/gatewayAuths") {
+    return { data: { shipAuthList: [
+      { shippingGatewayAuthId: "T_FEDEX_US", shippingGatewayConfigId: "FEDEX", description: "FedEx US", publicKey: "secret" },
+      { shippingGatewayAuthId: "T_PUROLATOR", shippingGatewayConfigId: "PUROLATOR", description: "Purolator" },
+    ] } };
+  }
+  if(url === "poorti/carrierConfigs") {
+    return { data: [{ carrierConfigId: "C1", carrierPartyId: "FEDEX", productStoreId: "STORE_A", facilityId: "F1", gatewayAuthId: "T_FEDEX_US" }] };
+  }
 
-const readiness = {
-  carrierPartyId: "FEDEX",
-  automaticAddressValidationCapable: true,
-  remote: {
-    hydrated: true,
-    error: "The credential status endpoint is unavailable.",
-  },
-  tenant: "ready",
-  credential: "verification-unavailable",
-  storeLink: "action-required",
-  automaticAddressValidation: "verification-unavailable",
-} as const;
+  return { data: {} };
+});
+
+vi.mock("@common", () => ({
+  api: (args: any) => apiMock(args),
+  commonUtil: { hasError: () => false, showToast: vi.fn() },
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+  translate: (key: string, values: Record<string, unknown> = {}) =>
+    Object.entries(values).reduce((message, [name, value]) => message.replace(`{${name}}`, String(value)), key),
+}));
+vi.mock("@/db/appDbSync", () => ({ refreshAfterMutation: vi.fn() }));
 
 describe("CarrierAccountReadiness", () => {
-  it("renders each readiness dimension and preserves verification uncertainty", async () => {
+  it("lists this carrier's credentials without listing where they are used", async () => {
     const CarrierAccountReadiness = (await import("@/components/carrier/CarrierAccountReadiness.vue")).default;
     const wrapper = mount(CarrierAccountReadiness, {
-      props: {
-        readiness,
-        remote: {
-          systemMessageRemoteId: "UNIGATE_CONFIG",
-          internalId: "tenant-1",
-        },
-      },
+      props: { carrierPartyId: "FEDEX", productStores: [{ productStoreId: "STORE_A", storeName: "Alpha" }] },
     });
+    await flushPromises();
 
-    expect(wrapper.text()).toContain("Unigate tenant");
-    expect(wrapper.text()).toContain("Ready");
-    expect(wrapper.text()).toContain("Carrier credentials");
-    expect(wrapper.text()).toContain("Verification unavailable");
-    expect(wrapper.text()).toContain("Product store link");
-    expect(wrapper.text()).toContain("Action required");
-    expect(wrapper.text()).toContain("Automatic address validation");
-    const expected = "Carrier account verification is unavailable. " +
-      "Details: The credential status endpoint is unavailable.";
-    expect(wrapper.text()).toContain(expected);
+    expect(wrapper.text()).toContain("FedEx US");
+    expect(wrapper.text()).not.toContain("Used by");
+    expect(wrapper.text()).toContain("Facilities configured: 1");
+    expect(wrapper.text()).not.toContain("Purolator");
   });
 
-  it("emits a navigation intent instead of editing gateway credentials", async () => {
+  it("keeps secrets out of app state", async () => {
+    const { fetchShippingGatewayAuths } = await import("@/composables/useUnigate");
+    const auths = await fetchShippingGatewayAuths(true);
+
+    expect(auths.every((auth) => !("publicKey" in auth) && !("password" in auth))).toBe(true);
+  });
+
+  it("counts product stores once a store default exists", async () => {
+    const original = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation(async (request: any) => request.url === "poorti/carrierConfigs"
+      ? { data: [{ carrierConfigId: "C2", carrierPartyId: "FEDEX", productStoreId: "STORE_A", gatewayAuthId: "T_FEDEX_US" }] }
+      : original(request));
     const CarrierAccountReadiness = (await import("@/components/carrier/CarrierAccountReadiness.vue")).default;
     const wrapper = mount(CarrierAccountReadiness, {
-      props: { readiness, remote: null },
+      props: { carrierPartyId: "FEDEX", productStores: [{ productStoreId: "STORE_A", storeName: "Alpha" }] },
     });
-    const button = wrapper.findAll("ion-button").find((candidate) =>
-      candidate.text().includes("Manage Unigate in Klaviyo"));
+    await flushPromises();
 
-    if(!button) {
-      throw new Error("Klaviyo navigation button not found");
-    }
+    expect(wrapper.text()).toContain("1 of 1 configured");
+    apiMock.mockImplementation(original);
+  });
 
-    await button.trigger("click");
+  it("does not delete a credential that was linked after the page loaded, or when that cannot be checked", async () => {
+    const original = apiMock.getMockImplementation()!;
+    const { deleteUnusedGatewayAuth } = await import("@/composables/useUnigate");
+    const deletes = () => apiMock.mock.calls.filter(([request]: any) => request.method === "delete");
 
-    expect(wrapper.emitted("open-klaviyo")).toEqual([[]]);
-    expect(wrapper.find("ion-input").exists()).toBe(false);
+    apiMock.mockImplementation(async (request: any) => request.url === "poorti/carrierConfigs"
+      ? { data: [{ carrierConfigId: "C9", gatewayAuthId: "T_PUROLATOR" }] }
+      : original(request));
+    await expect(deleteUnusedGatewayAuth("T_PUROLATOR")).rejects.toThrow("Choose other credentials");
+
+    apiMock.mockImplementation(async (request: any) => request.url === "poorti/carrierConfigs"
+      ? { data: {} }
+      : original(request));
+    await expect(deleteUnusedGatewayAuth("T_PUROLATOR")).rejects.toThrow("could not be read");
+
+    expect(deletes()).toHaveLength(0);
+    apiMock.mockImplementation(original);
   });
 });

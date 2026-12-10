@@ -141,15 +141,20 @@
                 :pending-keys="pendingKeys"
                 @toggle-association="handleStoreAssociationToggle"
                 @toggle-tracking="handleStoreTrackingToggle"
-                @update-gateway="handleStoreGatewayUpdate"
+              />
+              <CarrierStoreShippingConfig
+                :key="selectedStore.productStoreId"
+                :carrier-party-id="carrier.partyId"
+                :product-store-id="selectedStore.productStoreId"
+                :disabled="!readyForMutation || hasPendingMutation"
               />
             </template>
 
             <template v-else-if="selectedSegment === 'account'">
               <CarrierAccountReadiness
-                :readiness="readiness"
-                :remote="remote"
-                @open-klaviyo="openKlaviyo"
+                :carrier-party-id="carrier.partyId"
+                :product-stores="productStores"
+                :disabled="!readyForMutation || hasPendingMutation"
               />
             </template>
           </div>
@@ -202,6 +207,7 @@ import { computed, ref, watch } from "vue";
 import CarrierAccountReadiness from "@/components/carrier/CarrierAccountReadiness.vue";
 import CarrierFacilityList from "@/components/carrier/CarrierFacilityList.vue";
 import CarrierStoreMethodList from "@/components/carrier/CarrierStoreMethodList.vue";
+import CarrierStoreShippingConfig from "@/components/carrier/CarrierStoreShippingConfig.vue";
 import ShipmentMethods from "@/components/carrier/ShipmentMethods.vue";
 import CreateShipmentMethodModal from "@/components/carrier/CreateShipmentMethodModal.vue";
 import {
@@ -221,7 +227,6 @@ import {
   translateReferenceDataError,
 } from "@/utils/errorPresentation";
 import { isCacheReconciliationError } from "@/utils/db/cacheReconciliationError";
-import router from "@/router";
 
 const props = defineProps<{
   partyId: string;
@@ -234,8 +239,6 @@ const {
   facilities,
   productStores,
   productStoreShipmentMethods,
-  readiness,
-  remote,
   hydrated,
   hasDetailErrors,
   detailErrorMessages,
@@ -441,32 +444,6 @@ const handleStoreTrackingToggle = async ({
   );
 };
 
-const handleStoreGatewayUpdate = async ({
-  method,
-  association,
-  shipmentGatewayConfigId,
-}: {
-  method: CarrierShipmentMethod;
-  association: ProductStoreShipmentMethod;
-  shipmentGatewayConfigId?: string;
-}) => {
-  const store = selectedStore.value;
-  if (!store || !association.productStoreShipMethId) return;
-
-  const key = `store:${store.productStoreId}:${method.shipmentMethodTypeId}:gateway`;
-  await runGuardedMutation(
-    key,
-    () =>
-      updateProductStoreShipmentMethod(
-        store.productStoreId,
-        association.productStoreShipMethId!,
-        { shipmentGatewayConfigId: shipmentGatewayConfigId || null },
-      ),
-    "Shipment gateway updated successfully.",
-    "Failed to update the carrier shipment method.",
-  );
-};
-
 const handleRetryDetails = async () => {
   if (retryingDetails.value) {
     return;
@@ -482,10 +459,6 @@ const handleRetryDetails = async () => {
   } finally {
     retryingDetails.value = false;
   }
-};
-
-const openKlaviyo = () => {
-  router.push({ path: "/klaviyo" });
 };
 </script>
 

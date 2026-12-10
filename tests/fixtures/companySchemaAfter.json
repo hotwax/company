@@ -16,6 +16,7 @@
     "userGroups": "userGroupId, groupTypeEnumId",
     "productTypes": "productTypeId, parentTypeId",
     "currencies": "uomId",
+    "weightUoms": "uomId",
     "productStoreShipmentCounts": "productStoreId",
     "productStoreShippingMethods": "productStoreShipMethId, productStoreId, partyId, roleTypeId, shipmentMethodTypeId, sequenceNumber, thruDate, [partyId+productStoreId]",
     "systemMessageTypes": "systemMessageTypeId, parentTypeId",
