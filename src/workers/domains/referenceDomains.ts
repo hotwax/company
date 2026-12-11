@@ -331,10 +331,8 @@ defineSnapshotDomain({
 
 /**
  * Every facility's identifications, ALL types — the detail page lists them and the find page will
- * search them. Deliberately unfiltered: a `facilityIdenTypeId: "ORDR_ORGN_DPT"` filter used to sit
- * here (copied from the Departments page, which legitimately wants only that type) and silently
- * reduced this to 0 rows on an instance with no ERP department codes, blanking the detail page's
- * identification cards.
+ * search them. Deliberately unfiltered: a single-type filter used to sit here and silently reduced
+ * this to 0 rows on an instance without that type, blanking the detail page's identification cards.
  */
 defineSnapshotDomain({
   name: "facilityIdentification",

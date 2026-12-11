@@ -744,30 +744,6 @@ export const companySchema = defineSchema({
     },
   }),
 
-  netSuiteReviewDepartments: defineEntity({
-    primaryKey: "netSuiteDepartmentId",
-    fields: {
-      netSuiteDepartmentId: "text",
-      name: "text",
-      isInactive: "text",
-      organizationPartyIds: "structured",
-      companyPartyIds: "structured",
-      changes: "structured",
-      refusals: "structured",
-      groupName: "text",
-      lastChange: "structured",
-    },
-  }),
-
-  netSuiteReviewDepartmentParties: defineEntity({
-    primaryKey: "partyId",
-    fields: {
-      partyId: "text",
-      externalId: "text",
-      groupName: "text",
-    },
-  }),
-
   netSuiteReviewSharing: defineEntity({
     primaryKey: "relationshipId",
     fields: {

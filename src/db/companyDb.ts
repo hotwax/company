@@ -40,7 +40,7 @@ const COMPANY_SEED_TABLES = [
 
 export const companyDb = defineAppDb({
   suffix: "CompanyDB",
-  version: 30,
+  version: 31,
   schema: mergeSchemas(commonSchema.pick([...COMPANY_SEED_TABLES]), companySchema),
 });
 

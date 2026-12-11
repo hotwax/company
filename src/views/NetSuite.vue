@@ -318,18 +318,14 @@ const setupCard = computed(() => {
   }
   if (setupState.value === "NOT_CHECKED") {
     return {
-      title: translate("Locations and departments are not checked yet"),
+      title: translate("Locations are not checked yet"),
       note: translate("Compare them with NetSuite before you switch on a flow."),
       action: translate("Review setup"),
     };
   }
   if (setupState.value === "DIFFERS") {
-    const { locations, departments } = actionCounts.value;
-    const title = locations && departments
-      ? translate("{locations} locations and {departments} departments need action", { locations, departments })
-      : locations
-        ? translate(locations === 1 ? "1 location needs action" : "{count} locations need action", { count: locations })
-        : translate(departments === 1 ? "1 department needs action" : "{count} departments need action", { count: departments });
+    const { locations } = actionCounts.value;
+    const title = translate(locations === 1 ? "1 location needs action" : "{count} locations need action", { count: locations });
     return {
       title,
       note: translate("Found at the last review. Fix them before you switch on a flow."),
