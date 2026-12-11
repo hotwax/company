@@ -28,8 +28,9 @@
       <div class="list-item ion-margin-top" v-for="variance in inventoryVariances" :key="variance.enumId">
         <ion-item lines="none">
           <ion-label>
-            {{ variance.enumName ? variance.enumName : variance.enumId }}
+            {{ variance.label }}
             <p>{{ variance.enumId }}</p>
+            <p v-if="!variance.businessReason">{{ translate("Existing NetSuite configuration") }}</p>
           </ion-label>
         </ion-item>
 
@@ -52,7 +53,7 @@
         </template>
 
         <div class="ion-padding-end">
-          <ion-checkbox :checked="enumsInEnumGroup(variance.enumId)" @click="addVarianceToGroup(variance.enumId, $event)"></ion-checkbox>
+          <ion-checkbox :checked="activeMembers.has(variance.enumId)" @click="addVarianceToGroup(variance.enumId, $event)"></ion-checkbox>
         </div>
       </div>
 
@@ -103,49 +104,35 @@
 </template>
 
 <script setup lang="ts">
-import { IonBackButton, IonButton, IonButtons, IonChip, IonCheckbox, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonInput, IonItem, IonLabel, IonModal, IonPage, IonTitle, IonToolbar, onIonViewWillEnter } from "@ionic/vue";
+import { IonBackButton, IonButton, IonButtons, IonChip, IonCheckbox, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonInput, IonItem, IonLabel, IonModal, IonPage, IonTitle, IonToolbar } from "@ionic/vue";
 import { businessOutline, closeCircleOutline, closeOutline, informationCircleOutline, openOutline, saveOutline, shieldCheckmarkOutline, swapHorizontalOutline } from 'ionicons/icons';
 import { commonUtil, emitter, logger, translate } from '@common'
 import { computed, ref } from 'vue';
 import { DateTime } from 'luxon';
 import { useEnumGroupMembers, useNetSuite } from "@/composables/useNetSuite";
-import { useTypedEnums } from "@/composables/useSeed";
+import { useInventoryVarianceReasons } from "@/composables/useSeed";
 import { isEffectiveNow } from "@common/db";
 
-const inventoryVarianceTypeId = JSON.parse(import.meta.env.VITE_NETSUITE_INTEGRATION_TYPE_MAPPING)?.INVENTORY_VARIANCE_TYPE_ID
+const inventoryVarianceTypeId = JSON.parse(import.meta.env.VITE_NETSUITE_INTEGRATION_TYPE_MAPPING || "{}").INVENTORY_VARIANCE_TYPE_ID || "NETSUITE_VAR_TRAN"
 
 // Reads all come from the cache; the CRUD helpers resync the mapping domain after each write.
 const {
-  mappings: integrationTypeMappings, addNetSuiteId, removeNetSuiteId, updateNetSuiteId,
-  setEnumGroupMembership,
-} = useNetSuite(inventoryVarianceTypeId);
+  mappings, hydrated: mappingsHydrated, addNetSuiteId, removeNetSuiteId, updateNetSuiteId, setEnumGroupMembership,
+} = useNetSuite();
+const { members, hydrated: membersHydrated } = useEnumGroupMembers("IA_VAR_NETSUITE");
+const activeMembers = computed(() => new Map(members.value
+  .filter(member => isEffectiveNow(member, Date.now()))
+  .map(member => [member.enumId, member])));
+const updatedNetSuiteIds = computed(() => Object.fromEntries(mappings.value
+  .filter(row => row.integrationTypeId === inventoryVarianceTypeId)
+  .map(row => [row.mappingKey, row])));
 
-// Variance reasons are IID_REASON enums; the reason group is its own cached reference set.
-const { values: inventoryVariances, hydrated } = useTypedEnums("IID_REASON");
-const { members: enumGroupMembers } = useEnumGroupMembers();
-
-/**
- * enumId → its currently active NetSuite reason group membership (was `getEnumGroups`).
- *
- * "Remove" stamps a `thruDate` on the row rather than deleting it, so without the
- * `isEffectiveNow` filter an expired row still matches by `enumId` and the checkbox reads as
- * still checked right after the removal that just persisted correctly.
- */
-const enumsInEnumGroup = computed(() => (enumId: any) =>
-  enumGroupMembers.value.find((member: any) => member.enumId === enumId && isEffectiveNow(member, Date.now())))
-
-// The `updatedNetSuiteIds` computed property maps each `mappingKey`(enumId) from `integrationTypeMappings` 
-// to an object containing `mappingValue` and `integrationMappingId`(NETSUITE_VAR_TRAN)
-const updatedNetSuiteIds = computed(() => {
-  return integrationTypeMappings.value.reduce((inventoryVariancesEnumId: any, mappingItem: any) => {
-    inventoryVariancesEnumId[mappingItem.mappingKey] = {
-      mappingValue: mappingItem.mappingValue,
-      integrationMappingId: mappingItem.integrationMappingId
-    };
-    return inventoryVariancesEnumId;
-  }, {} as any);
-});
-
+const varianceMappingTypes = new Set([inventoryVarianceTypeId, "NETSUITE_VAR_RSN", "NETSUITE_VAR_GL_ACCT"]);
+const { values: inventoryVariances, hydrated: reasonsHydrated } = useInventoryVarianceReasons(() => [
+  ...activeMembers.value.keys(),
+  ...mappings.value.filter(row => varianceMappingTypes.has(row.integrationTypeId)).map(row => row.mappingKey),
+]);
+const hydrated = computed(() => reasonsHydrated.value && membersHydrated.value && mappingsHydrated.value);
 
 const transferLocationId = ref("");
 const showTransferInventoryModal = ref(false);
@@ -201,15 +188,16 @@ async function addVarianceToGroup(enumId: any, event: any) {
       enumerationId: enumId
     }
 
-    if(enumsInEnumGroup.value(enumId)) {
+    const member = activeMembers.value.get(enumId);
+    if(member) {
       payload = {
         ...payload,
-        fromDate: enumsInEnumGroup.value(enumId)?.fromDate,
+        fromDate: member.fromDate,
         thruDate: DateTime.now().toMillis()
       }
     }
     
-    const wasMember = !!enumsInEnumGroup.value(enumId);
+    const wasMember = !!member;
 
     resp = await setEnumGroupMembership(payload);
     if(commonUtil.hasError(resp)) throw resp.data;
@@ -218,7 +206,7 @@ async function addVarianceToGroup(enumId: any, event: any) {
     // the cache is the real source of truth. Re-assert the box from the cache once the resync has
     // landed, otherwise a write that returns 200 without actually persisting leaves the row ticked
     // forever — the state silently reverts on the next load and the user is never told.
-    const isMember = !!enumsInEnumGroup.value(enumId);
+    const isMember = activeMembers.value.has(enumId);
     checkbox.checked = isMember;
 
     if(isMember === wasMember) {

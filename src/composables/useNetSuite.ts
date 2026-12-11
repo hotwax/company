@@ -234,7 +234,7 @@ export function useNetSuite(integrationTypeId?: any) {
   const addNetSuiteId = async (payload: any) => {
     emitter.emit("presentLoader");
     try {
-      await addMapping({ ...payload, integrationTypeId });
+      await addMapping({ ...payload, integrationTypeId: integrationTypeId ?? payload.integrationTypeId });
       commonUtil.showToast(translate("NetSuite ID added successfully"));
     } catch (error) {
       const serverError = commonUtil.getErrorMessage(error);
@@ -247,7 +247,7 @@ export function useNetSuite(integrationTypeId?: any) {
   const updateNetSuiteId = async (payload: any, integrationMappingId: any) => {
     emitter.emit("presentLoader");
     try {
-      await updateMapping({ ...payload, integrationTypeId }, integrationMappingId);
+      await updateMapping({ ...payload, integrationTypeId: integrationTypeId ?? payload.integrationTypeId }, integrationMappingId);
       commonUtil.showToast(translate("NetSuite ID updated successfully"));
     } catch (error) {
       const serverError = commonUtil.getErrorMessage(error);

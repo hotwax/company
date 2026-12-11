@@ -78,6 +78,24 @@ describe("useSeed lookup wrappers", () => {
     expect(ofType("T").map((row: any) => row.statusId)).toEqual(["A", "B"]);
   });
 
+  it("keeps configured NetSuite keys visible alongside current variance reasons", async () => {
+    const { useInventoryVarianceReasons } = await import("@/composables/useSeed");
+    harness.tables.enums.value = [
+      { enumId: "DAMAGE", enumTypeId: "INV_VARIANCE_REASON", description: "Damaged" },
+      { enumId: "OLD", enumTypeId: "IID_REASON", description: "Legacy cause" },
+      { enumId: "RECEIPT", enumTypeId: "IID_REASON" },
+    ];
+    const configured = shallowRef(["DAMAGE", "OLD", "RETIRED", "OLD"]);
+    const { values } = useInventoryVarianceReasons(() => configured.value);
+    expect(values.value).toEqual([
+      { enumId: "DAMAGE", label: "Damaged", businessReason: true },
+      { enumId: "OLD", label: "Legacy cause", businessReason: false },
+      { enumId: "RETIRED", label: "RETIRED", businessReason: false },
+    ]);
+    configured.value = [];
+    expect(values.value.map(row => row.enumId)).toEqual(["DAMAGE"]);
+  });
+
   it("re-renders its maps when the table fills", async () => {
     const { useTypedEnums } = await import("@/composables/useSeed");
     const { values, descriptionById } = useTypedEnums("FACLOC_TYPE");
