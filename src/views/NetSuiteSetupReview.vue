@@ -322,7 +322,7 @@ import {
   IonAccordion, IonAccordionGroup, IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonCheckbox, IonContent, IonFooter, IonHeader, IonIcon, IonItem, IonLabel, IonList, IonListHeader, IonPage, IonSegment, IonSegmentButton, IonSkeletonText, IonText, IonTitle, IonToolbar, modalController, onIonViewDidLeave, onIonViewWillEnter,
 } from "@ionic/vue";
 import { translate } from "@common";
-import { addOutline, businessOutline, linkOutline, peopleOutline, storefrontOutline } from "ionicons/icons";
+import { addOutline, businessOutline, linkOutline, storefrontOutline } from "ionicons/icons";
 import { activateSyncDomains, createSyncDomainOwner, deactivateSyncDomains } from "@/db/appDbSync";
 import {
   NETSUITE_REVIEW_LOCATIONS_DOMAIN, NETSUITE_REVIEW_SHARING_DOMAIN, NETSUITE_SUBSIDIARIES_DOMAIN,
