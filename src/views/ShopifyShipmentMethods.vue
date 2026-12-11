@@ -16,7 +16,7 @@
       </ion-toolbar>
     </ion-header>
 
-    <ion-content>
+    <ion-content class="methods-content">
       <div class="header ion-margin-top">
         <ion-item lines="none">
           <ion-icon slot="start" :icon="shieldCheckmarkOutline" />
@@ -568,5 +568,69 @@ async function createShipmentMethod() {
 .carrier-label {
   margin: 0;
   font-size: 0.8em;
+}
+
+/* Room below the last row so the save button does not cover it. */
+.methods-content {
+  --padding-bottom: 88px;
+}
+
+/* A long Shopify name wraps inside its chip instead of running off the row. */
+.mapping-container ion-chip {
+  height: auto;
+  max-width: 100%;
+}
+
+.mapping-container ion-chip ion-label {
+  white-space: normal;
+}
+
+.mapping-container ion-chip ion-icon {
+  flex-shrink: 0;
+}
+
+/* Below desktop the shared row grid squeezes the method name to nothing; stack the row instead:
+   the method on top, its Shopify names wrapping underneath. */
+@media (max-width: 990px) {
+  .header {
+    grid-template-columns: 1fr;
+  }
+
+  .list-item {
+    display: block;
+  }
+
+  .list-item > ion-item {
+    display: block;
+  }
+
+  .mapping-container {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacer-xs);
+    min-width: 0;
+    padding: 0 var(--spacer-sm) var(--spacer-sm);
+    text-align: start;
+  }
+
+  .mapping-container ion-chip {
+    margin: 0;
+  }
+
+  .mapping-container ion-chip ion-label {
+    text-align: start;
+  }
+
+  .edit-controls {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+  }
+
+  .inline-input {
+    text-align: start;
+  }
 }
 </style>
