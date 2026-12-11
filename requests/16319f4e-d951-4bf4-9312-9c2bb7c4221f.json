@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "16319f4e-d951-4bf4-9312-9c2bb7c4221f",
+  "operation": "plan",
+  "environment": "prod",
+  "action": "replace",
+  "version": "v2.10.3,v2.10.2,v2.10.1,v2.9.0,v2.6.0,v2.2.2",
+  "actor": "dt2patel",
+  "status": "running",
+  "createdAt": "2026-12-11T18:55:57.929Z",
+  "steps": [],
+  "runUrl": "https://github.com/hotwax/company/actions/runs/48852636398"
+}
