@@ -192,4 +192,24 @@ describe("Shopify shipment-method product-store scope", () => {
     expect(harness.saveCarrierShipment).not.toHaveBeenCalled();
     expect(harness.refreshCarrierShipments).toHaveBeenCalledTimes(1);
   });
+
+  it("removes one Shopify name from its chip and leaves the others", async () => {
+    const mapping = (shopifyShippingMethod: string) =>
+      ({ shopId: "SHOP_A", carrierPartyId: "FEDEX", shipmentMethodTypeId: "METHOD_FROM_STORE_A", shopifyShippingMethod });
+    harness.carrierShipments.value = {
+      FEDEX_METHOD_FROM_STORE_A: [mapping("Employee flat rate shipping"), mapping("Employee Local Pickup")],
+    };
+    const wrapper = await mountView();
+    harness.shop.value = { shopId: "SHOP_A", productStoreId: "STORE_A" };
+    await flushPromises();
+
+    await wrapper.findAll("ion-chip")[1].find("ion-icon").trigger("click");
+    await flushPromises();
+
+    expect(harness.deleteCarrierShipment).toHaveBeenCalledTimes(1);
+    expect(harness.deleteCarrierShipment).toHaveBeenCalledWith({ shopifyShippingMethod: "Employee flat rate shipping" });
+    expect(harness.saveCarrierShipment).not.toHaveBeenCalled();
+    // The chip click that opens the editor must not fire with the remove.
+    expect(wrapper.find(".edit-controls").exists()).toBe(false);
+  });
 });

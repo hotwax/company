@@ -73,6 +73,7 @@
           <div v-else>
             <ion-chip outline v-for="name in getShopifyNames(shipmentMethod.shipmentMethodTypeId)" :key="name" @click="editItem(shipmentMethod.partyId, shipmentMethod.shipmentMethodTypeId, name)">
                 <ion-label>{{ name }}</ion-label>
+                <ion-icon :icon="closeCircleOutline" :aria-label="translate('Remove')" @click.stop="removeMapping(name)" />
             </ion-chip>
             <ion-button size="small" fill="outline" @click="editItem(shipmentMethod.partyId, shipmentMethod.shipmentMethodTypeId, '')">
                 <ion-icon :icon="addOutline" slot="start"/>
@@ -139,7 +140,7 @@ import {
   isCacheReconciliationError,
 } from "@/utils/db/cacheReconciliationError";
 import { alertController, IonButton, IonButtons, IonChip, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonInput, IonItem, IonLabel, IonList, IonModal, IonPage, IonSegment, IonSegmentButton, IonSelect, IonSelectOption, IonSkeletonText, IonText, IonTitle, IonToolbar, onIonViewWillEnter } from "@ionic/vue";
-import { addOutline, airplaneOutline, arrowBackOutline, closeOutline, saveOutline, shieldCheckmarkOutline } from 'ionicons/icons'
+import { addOutline, airplaneOutline, arrowBackOutline, closeCircleOutline, closeOutline, saveOutline, shieldCheckmarkOutline } from 'ionicons/icons'
 import { commonUtil, emitter, logger, translate } from '@common'
 import { computed, nextTick, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRouter } from "vue-router";
@@ -275,6 +276,22 @@ async function saveMapping(shipmentMethodTypeId: string) {
     await shopMutations.refreshCarrierShipments();
     delete localMappings.value[key];
     editingItemKey.value = "";
+  } catch (error) {
+    const serverError = commonUtil.getErrorMessage(error);
+    logger.error(error);
+    commonUtil.showToast(`${translate("Failed to update mapping")}. ${serverError}`);
+  }
+  emitter.emit("dismissLoader");
+}
+
+async function removeMapping(shopifyShippingMethod: string) {
+  emitter.emit("presentLoader");
+  try {
+    const resp = await shopMutations.deleteCarrierShipment({ shopifyShippingMethod });
+    if(commonUtil.hasError(resp)) {
+      throw resp.data;
+    }
+    commonUtil.showToast(translate("Mapping updated successfully"));
   } catch (error) {
     const serverError = commonUtil.getErrorMessage(error);
     logger.error(error);
