@@ -48,7 +48,9 @@ export const companyDb = defineAppDb({
   // v5: re-keyed enumGroupMembers on fromDate, so an expired membership and its re-added
   //     replacement are two rows rather than one.
   // v6: added dataManagerErrorRecords (the DataManager error files ShopifySyncDB used to hold).
-  version: 6,
+  // v7 (v2.10.3 hotfix): shopifyCarrierShipments keyed by shopId + shopifyShippingMethod (several
+  //     Shopify names per method). No released build used 7 for anything else.
+  version: 7,
   schema: mergeSchemas(commonSchema.pick([...COMPANY_SEED_TABLES]), companySchema),
 });
 

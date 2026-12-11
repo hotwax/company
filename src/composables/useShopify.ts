@@ -844,32 +844,14 @@ export function useShopifyCarrierShipments(shopId: string | undefined) {
     shopId ? { scope: { field: "shopId", value: shopId } } : {},
   );
 
-  // Stable order so the collapsed map below picks the same row every reload — see `stableByShop`.
+  // Stable order so the rows under each key come out the same every reload — see `stableByShop`.
   const records = computed(() => stableByShop(unordered.value));
 
   /**
-   * `${carrierPartyId}_${shipmentMethodTypeId}` → row.
+   * `${carrierPartyId}_${shipmentMethodTypeId}` → EVERY mapping row for that carrier + method.
    *
-   * The shipment-method screens index this map directly (matching a shipping method's `partyId`
-   * to a carrier), so the keyed shape is part of their contract — an array would break the
-   * lookups silently.
-   */
-  const byCarrierAndMethod = computed<Record<string, any>>(() =>
-    records.value.reduce((map: Record<string, any>, row: any) => {
-      if(row.carrierPartyId && row.shipmentMethodTypeId) {
-        map[`${row.carrierPartyId}_${row.shipmentMethodTypeId}`] = row;
-      }
-
-      return map;
-    }, {}));
-
-  /**
-   * The SAME key → EVERY matching row, not one winner.
-   *
-   * ⚠️ `byCarrierAndMethod` has no shop in its key, so on an unscoped read two shops mapping the same
-   * carrier + method collapse into one entry and one of them is silently dropped. That is invisible in
-   * the UI — a map collapse renders as a normal single value. Callers reading across shops should use
-   * this and decide what to show; `length > 1` is the signal that a single value would be a lie.
+   * A shipment method can have several Shopify names (the server keys a mapping by shop + Shopify
+   * name), and an unscoped read adds every shop's rows, so each key holds a list, never one winner.
    */
   const allByCarrierAndMethod = computed<Record<string, any[]>>(() =>
     records.value.reduce((map: Record<string, any[]>, row: any) => {
@@ -880,7 +862,7 @@ export function useShopifyCarrierShipments(shopId: string | undefined) {
       return map;
     }, {}));
 
-  return { carrierShipments: records, byCarrierAndMethod, allByCarrierAndMethod, hydrated };
+  return { carrierShipments: records, allByCarrierAndMethod, hydrated };
 }
 
 

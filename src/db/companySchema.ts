@@ -848,15 +848,12 @@ export const companySchema = defineSchema({
   }),
 
   /**
-   * Shopify carrier → shipment-method mapping. Composite key (shop + carrier + method), matching
-   * `shopifyCarrierShipmentProjection`'s doc comment. `buildKey` requires `shopId` but tolerates a
-   * missing `carrierPartyId`/`shipmentMethodTypeId` (`?? ""`); both are treated here as required
-   * key members per the default rule, consistent with the comment's stated 3-part key. Judgment
-   * call: could not confirm live whether an unscoped "applies to all carriers/methods" row exists;
-   * if one does, it would need a real (non-synthetic) sentinel value rather than an absent field.
+   * Shopify carrier → shipment-method mapping. Keyed like the server's ShopifyShopCarrierShipment
+   * (shopId + shopifyShippingMethod): one shipment method can carry several Shopify names, and a
+   * carrier + method key kept only one of them.
    */
   shopifyCarrierShipments: defineEntity({
-    primaryKey: "shopId,carrierPartyId,shipmentMethodTypeId",
+    primaryKey: "shopId,shopifyShippingMethod",
     fields: {
       shopId: "text",
       carrierPartyId: "text",
