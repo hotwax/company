@@ -11,9 +11,11 @@ import { computed, ref, toValue } from "vue";
 const harness = vi.hoisted(() => ({
   shop: undefined as any,
   allMethods: undefined as any,
+  carrierShipments: undefined as any,
   addShipmentMethod: vi.fn(),
   createShipmentMethodType: vi.fn(),
   saveCarrierShipment: vi.fn(),
+  deleteCarrierShipment: vi.fn(),
   refreshCarrierShipments: vi.fn(),
   resyncDomain: vi.fn(),
   showToast: vi.fn(),
@@ -43,9 +45,10 @@ vi.mock("@/composables/useProductStores", () => ({
 
 vi.mock("@/composables/useShopify", () => ({
   useShopifyShop: () => ({ record: harness.shop, hydrated: ref(true) }),
-  useShopifyCarrierShipments: () => ({ byCarrierAndMethod: ref({}), hydrated: ref(true) }),
+  useShopifyCarrierShipments: () => ({ allByCarrierAndMethod: harness.carrierShipments, hydrated: ref(true) }),
   useShopifyShopMutations: () => ({
     saveCarrierShipment: harness.saveCarrierShipment,
+    deleteCarrierShipment: harness.deleteCarrierShipment,
     refreshCarrierShipments: harness.refreshCarrierShipments,
   }),
 }));
@@ -95,6 +98,7 @@ describe("Shopify shipment-method product-store scope", () => {
     vi.resetModules();
     vi.clearAllMocks();
     harness.shop = ref();
+    harness.carrierShipments = ref({});
     harness.allMethods = ref([
       {
         productStoreShipMethId: "PSM_A",
@@ -112,6 +116,7 @@ describe("Shopify shipment-method product-store scope", () => {
     harness.addShipmentMethod.mockResolvedValue({ data: {} });
     harness.createShipmentMethodType.mockResolvedValue({ data: {} });
     harness.saveCarrierShipment.mockResolvedValue({ data: {} });
+    harness.deleteCarrierShipment.mockResolvedValue({ data: {} });
     harness.refreshCarrierShipments.mockResolvedValue(undefined);
     harness.resyncDomain.mockResolvedValue(undefined);
   });
@@ -161,5 +166,30 @@ describe("Shopify shipment-method product-store scope", () => {
     expect(harness.addShipmentMethod).toHaveBeenCalledTimes(1);
     expect(harness.saveCarrierShipment).toHaveBeenCalledTimes(2);
     expect(harness.showToast).toHaveBeenLastCalledWith("Shipment method created successfully");
+  });
+
+  it("shows every Shopify name of a method and does not re-create a name it already has", async () => {
+    const mapping = (shopifyShippingMethod: string) =>
+      ({ shopId: "SHOP_A", carrierPartyId: "FEDEX", shipmentMethodTypeId: "METHOD_FROM_STORE_A", shopifyShippingMethod });
+    harness.carrierShipments.value = {
+      FEDEX_METHOD_FROM_STORE_A: [mapping("Employee flat rate shipping"), mapping("Employee Local Pickup")],
+    };
+    const wrapper = await mountView();
+    harness.shop.value = { shopId: "SHOP_A", productStoreId: "STORE_A" };
+    await flushPromises();
+
+    const chips = wrapper.findAll("ion-chip");
+    expect(chips.map((chip) => chip.text())).toEqual(["Employee Local Pickup", "Employee flat rate shipping"]);
+
+    // Renaming the stray name to the one the method already has removes the stray name only.
+    await chips[1].trigger("click");
+    await flushPromises();
+    await wrapper.findComponent({ name: "IonInput" }).setValue("Employee Local Pickup");
+    await wrapper.find(".edit-controls ion-button").trigger("click");
+    await flushPromises();
+
+    expect(harness.deleteCarrierShipment).toHaveBeenCalledWith({ shopifyShippingMethod: "Employee flat rate shipping" }, { refresh: false });
+    expect(harness.saveCarrierShipment).not.toHaveBeenCalled();
+    expect(harness.refreshCarrierShipments).toHaveBeenCalledTimes(1);
   });
 });
