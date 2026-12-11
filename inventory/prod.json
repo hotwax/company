@@ -6,18 +6,12 @@
     "environment": "prod",
     "origin": "https://hotwax-company.web.app"
   },
-  "versions": [
-    "v2.10.2",
-    "v2.10.1",
-    "v2.9.0",
-    "v2.6.0",
-    "v2.2.2"
-  ],
-  "defaultVersion": "v2.10.2",
-  "configuredEnvironment": "AppEnvProd",
-  "defaultSource": "Hosting manifest",
-  "checkedAt": "2026-12-09T15:06:15.578Z",
-  "deployedAt": "2026-12-09T15:06:11.414Z",
-  "release": "sites/hotwax-company/channels/live/releases/1796828771414000",
-  "fileCount": 2669
+  "versions": [],
+  "defaultVersion": null,
+  "configuredEnvironment": "AppEnvDev",
+  "defaultSource": null,
+  "checkedAt": "2026-12-11T18:56:03.590Z",
+  "deployedAt": "2026-12-10T12:58:52.860Z",
+  "release": "sites/hotwax-company/channels/live/releases/1796907532860000",
+  "fileCount": 342
 }
