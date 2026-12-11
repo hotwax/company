@@ -168,24 +168,36 @@ describe("Shopify shipment-method product-store scope", () => {
     expect(harness.showToast).toHaveBeenLastCalledWith("Shipment method created successfully");
   });
 
-  it("shows every Shopify name of a method and does not re-create a name it already has", async () => {
+  async function mountWithNames(names: string[]) {
     const mapping = (shopifyShippingMethod: string) =>
       ({ shopId: "SHOP_A", carrierPartyId: "FEDEX", shipmentMethodTypeId: "METHOD_FROM_STORE_A", shopifyShippingMethod });
-    harness.carrierShipments.value = {
-      FEDEX_METHOD_FROM_STORE_A: [mapping("Employee flat rate shipping"), mapping("Employee Local Pickup")],
-    };
+    harness.carrierShipments.value = { FEDEX_METHOD_FROM_STORE_A: names.map(mapping) };
     const wrapper = await mountView();
     harness.shop.value = { shopId: "SHOP_A", productStoreId: "STORE_A" };
     await flushPromises();
 
+    return wrapper;
+  }
+
+  const pageSave = (wrapper: any) => wrapper.findAll("ion-fab-button").at(-1);
+
+  it("shows every Shopify name and saves a rename only from the page's save button", async () => {
+    const wrapper = await mountWithNames(["Employee flat rate shipping", "Employee Local Pickup"]);
+
     const chips = wrapper.findAll("ion-chip");
     expect(chips.map((chip) => chip.text())).toEqual(["Employee Local Pickup", "Employee flat rate shipping"]);
 
-    // Renaming the stray name to the one the method already has removes the stray name only.
+    // Renaming the stray name to the one the method already has leaves one name, unsaved.
     await chips[1].trigger("click");
     await flushPromises();
     await wrapper.findComponent({ name: "IonInput" }).setValue("Employee Local Pickup");
     await wrapper.find(".edit-controls ion-button").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.findAll("ion-chip:not(.removed-name)").map((chip) => chip.text())).toEqual(["Employee Local Pickup"]);
+    expect(harness.deleteCarrierShipment).not.toHaveBeenCalled();
+
+    await pageSave(wrapper).trigger("click");
     await flushPromises();
 
     expect(harness.deleteCarrierShipment).toHaveBeenCalledWith({ shopifyShippingMethod: "Employee flat rate shipping" }, { refresh: false });
@@ -193,23 +205,29 @@ describe("Shopify shipment-method product-store scope", () => {
     expect(harness.refreshCarrierShipments).toHaveBeenCalledTimes(1);
   });
 
-  it("removes one Shopify name from its chip and leaves the others", async () => {
-    const mapping = (shopifyShippingMethod: string) =>
-      ({ shopId: "SHOP_A", carrierPartyId: "FEDEX", shipmentMethodTypeId: "METHOD_FROM_STORE_A", shopifyShippingMethod });
-    harness.carrierShipments.value = {
-      FEDEX_METHOD_FROM_STORE_A: [mapping("Employee flat rate shipping"), mapping("Employee Local Pickup")],
-    };
-    const wrapper = await mountView();
-    harness.shop.value = { shopId: "SHOP_A", productStoreId: "STORE_A" };
-    await flushPromises();
+  it("stages a removal from the chip, can undo it, and sends it on save", async () => {
+    const wrapper = await mountWithNames(["Employee flat rate shipping", "Employee Local Pickup"]);
+    expect((pageSave(wrapper).element as any).disabled).toBe(true);
 
     await wrapper.findAll("ion-chip")[1].find("ion-icon").trigger("click");
     await flushPromises();
 
-    expect(harness.deleteCarrierShipment).toHaveBeenCalledTimes(1);
-    expect(harness.deleteCarrierShipment).toHaveBeenCalledWith({ shopifyShippingMethod: "Employee flat rate shipping" });
-    expect(harness.saveCarrierShipment).not.toHaveBeenCalled();
-    // The chip click that opens the editor must not fire with the remove.
+    expect(harness.deleteCarrierShipment).not.toHaveBeenCalled();
     expect(wrapper.find(".edit-controls").exists()).toBe(false);
+    expect(wrapper.find(".removed-name").text()).toBe("Employee flat rate shipping");
+    expect((pageSave(wrapper).element as any).disabled).toBe(false);
+
+    await wrapper.find(".removed-name ion-icon").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".removed-name").exists()).toBe(false);
+    expect((pageSave(wrapper).element as any).disabled).toBe(true);
+
+    await wrapper.findAll("ion-chip")[1].find("ion-icon").trigger("click");
+    await pageSave(wrapper).trigger("click");
+    await flushPromises();
+
+    expect(harness.deleteCarrierShipment).toHaveBeenCalledTimes(1);
+    expect(harness.deleteCarrierShipment).toHaveBeenCalledWith({ shopifyShippingMethod: "Employee flat rate shipping" }, { refresh: false });
+    expect(harness.saveCarrierShipment).not.toHaveBeenCalled();
   });
 });

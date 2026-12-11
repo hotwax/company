@@ -1,4 +1,5 @@
 {
+  "This Shopify name is already mapped to another shipment method": "This Shopify name is already mapped to another shipment method",
   "(generated when you enter a name)": "(generated when you enter a name)",
   "(Key configured - enter to rotate)": "(Key configured - enter to rotate)",
   "(no subject)": "(no subject)",
@@ -469,6 +470,7 @@
   "This shop has no product store, so existing mappings can't be checked.": "This shop has no product store, so existing mappings can't be checked.",
   "Took {duration}": "Took {duration}",
   "Turn off real-time push": "Turn off real-time push",
+  "Undo": "Undo",
   "Unknown age": "Unknown age",
   "Unknown fulfillment sync status ({status})": "Unknown fulfillment sync status ({status})",
   "Nothing is pending.": "Nothing is pending.",
