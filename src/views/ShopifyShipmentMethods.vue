@@ -13,11 +13,6 @@
             <ion-icon slot="icon-only" :icon="addOutline" />
           </ion-button>
         </ion-buttons>
-        <ion-buttons slot="primary">
-          <ion-button :disabled="!isDirty" @click="saveAllDirtyMappings()">
-            {{ translate("Save all") }}
-          </ion-button>
-        </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
@@ -54,7 +49,7 @@
       </div>
 
       <div v-else class="list-item ion-padding-end" v-for="shipmentMethod in filteredShipmentMethods" :key="shipmentMethod.productStoreShipMethId">
-        <ion-item lines="none" button @click="editItem(shipmentMethod.partyId, shipmentMethod.shipmentMethodTypeId)">
+        <ion-item lines="none">
           <ion-icon slot="start" :icon="airplaneOutline" />
           <ion-label>
             {{ getShipmentMethodDesc(shipmentMethod.shipmentMethodTypeId) }}
@@ -62,25 +57,26 @@
           </ion-label>
         </ion-item>
 
-        <!-- Shopify Mapping (Inline Edit) -->
+        <!-- Shopify names: changes stay a draft until the page's save button -->
         <div class="ion-text-end mapping-container">
-          <div v-if="editingItemKey === (shipmentMethod.partyId + '_' + shipmentMethod.shipmentMethodTypeId) || isItemDirty(shipmentMethod.shipmentMethodTypeId)" class="edit-controls">
-            <ion-input :autofocus="editingItemKey === (shipmentMethod.partyId + '_' + shipmentMethod.shipmentMethodTypeId)" :placeholder="translate('Shopify Name')" v-model="localMappings[shipmentMethod.partyId + '_' + shipmentMethod.shipmentMethodTypeId].shopifyShippingMethod" class="inline-input" />
-            <ion-button fill="clear" @click.stop="saveMapping(shipmentMethod.shipmentMethodTypeId)">
-              <ion-icon slot="icon-only" :icon="saveOutline" />
+          <ion-chip outline v-for="name in getShopifyNames(shipmentMethod.shipmentMethodTypeId)" :key="name" :color="isUnsavedName(shipmentMethod.shipmentMethodTypeId, name) ? 'primary' : undefined" @click="startEdit(shipmentMethod.shipmentMethodTypeId, name)">
+            <ion-label>{{ name }}</ion-label>
+            <ion-icon :icon="closeCircleOutline" :aria-label="translate('Remove')" @click.stop="removeName(shipmentMethod.shipmentMethodTypeId, name)" />
+          </ion-chip>
+          <ion-chip outline color="medium" class="removed-name" v-for="name in getRemovedNames(shipmentMethod.shipmentMethodTypeId)" :key="`removed-${name}`">
+            <ion-label>{{ name }}</ion-label>
+            <ion-icon :icon="arrowUndoOutline" :aria-label="translate('Undo')" @click.stop="undoRemove(shipmentMethod.shipmentMethodTypeId, name)" />
+          </ion-chip>
+          <div v-if="editing?.key === methodKey(shipmentMethod.shipmentMethodTypeId)" class="edit-controls">
+            <ion-input autofocus :placeholder="translate('Shopify Name')" v-model="editText" class="inline-input" @keyup.enter="applyEdit()" />
+            <ion-button fill="clear" :aria-label="translate('Done')" @click.stop="applyEdit()">
+              <ion-icon slot="icon-only" :icon="checkmarkOutline" />
             </ion-button>
           </div>
-          <div v-else @click="editItem(shipmentMethod.partyId, shipmentMethod.shipmentMethodTypeId)">
-            <template v-if="getShopifyMapping(shipmentMethod.shipmentMethodTypeId)">
-                <ion-chip outline class="ion-no-margin">
-                    <ion-label>{{ getShopifyMapping(shipmentMethod.shipmentMethodTypeId).shopifyShippingMethod }}</ion-label>
-                </ion-chip>
-            </template>
-            <ion-button v-else size="small" fill="outline">
-                <ion-icon :icon="addOutline" slot="start"/>
-                <ion-label>{{ translate("Shopify name") }}</ion-label>
-            </ion-button>
-          </div>
+          <ion-button v-else size="small" fill="outline" @click="startEdit(shipmentMethod.shipmentMethodTypeId, '')">
+            <ion-icon :icon="addOutline" slot="start"/>
+            <ion-label>{{ translate("Shopify name") }}</ion-label>
+          </ion-button>
         </div>
       </div>
 
@@ -127,6 +123,12 @@
           </ion-fab-button>
         </ion-fab>
       </ion-modal>
+
+      <ion-fab vertical="bottom" horizontal="end" slot="fixed">
+        <ion-fab-button :disabled="!isDirty" :aria-label="translate('Save')" @click="saveAllDirtyMappings()">
+          <ion-icon :icon="saveOutline" />
+        </ion-fab-button>
+      </ion-fab>
     </ion-content>
   </ion-page>
 </template>
@@ -141,7 +143,7 @@ import {
   isCacheReconciliationError,
 } from "@/utils/db/cacheReconciliationError";
 import { alertController, IonButton, IonButtons, IonChip, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonInput, IonItem, IonLabel, IonList, IonModal, IonPage, IonSegment, IonSegmentButton, IonSelect, IonSelectOption, IonSkeletonText, IonText, IonTitle, IonToolbar, onIonViewWillEnter } from "@ionic/vue";
-import { addOutline, airplaneOutline, arrowBackOutline, closeOutline, saveOutline, shieldCheckmarkOutline } from 'ionicons/icons'
+import { addOutline, airplaneOutline, arrowBackOutline, arrowUndoOutline, checkmarkOutline, closeCircleOutline, closeOutline, saveOutline, shieldCheckmarkOutline } from 'ionicons/icons'
 import { commonUtil, emitter, logger, translate } from '@common'
 import { computed, nextTick, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRouter } from "vue-router";
@@ -150,10 +152,12 @@ import { shouldPopHistoryOnBack } from "@/utils/navigation";
 const props = defineProps(['id']);
 const shopMutations = useShopifyShopMutations(props.id);
 const { createShipmentMethodType } = useShipmentMethodTypeMutations();
-const editingItemKey = ref("");
-// Keys the user has actually started editing. Everything else is safe to reseed from the cache.
-const userEditedKeys = ref<Set<string>>(new Set());
-const localMappings = ref<any>({});
+// Unsaved Shopify names of each changed method, by `${carrierPartyId}_${shipmentMethodTypeId}`.
+// Adds, renames and removals only change this draft; the page's save button sends it.
+const draftNames = ref<Record<string, { carrierPartyId: string; shipmentMethodTypeId: string; names: string[] }>>({});
+// The one open text box: `original` is the name being renamed ("" when adding one).
+const editing = ref<{ key: string; shipmentMethodTypeId: string; original: string } | null>(null);
+const editText = ref("");
 const { record: shopRecord, hydrated: shopHydrated } = useShopifyShop(props.id);
 const shop = computed<any>(() => shopRecord.value ?? {});
 const productStoreId = computed<string | undefined>(() => shop.value.productStoreId);
@@ -165,7 +169,7 @@ const {
   hydrated: shipmentMethodsHydrated,
 } = useProductStoreShippingMethods(productStoreId);
 const {
-  byCarrierAndMethod: shopifyShopsCarrierShipments,
+  allByCarrierAndMethod: shopifyShopsCarrierShipments,
   hydrated: carrierMappingsHydrated,
 } = useShopifyCarrierShipments(props.id);
 // Skeleton only until every cache needed to resolve and render this shop emits.
@@ -195,14 +199,8 @@ const filteredShipmentMethods = computed(() => {
   );
 });
 
-const isDirty = computed(() => {
-  return Object.keys(localMappings.value).some(key => {
-    const local = localMappings.value[key];
-    const original = shopifyShopsCarrierShipments.value[key];
-    const originalShopifyName = original ? original.shopifyShippingMethod : "";
-    return local.shopifyShippingMethod !== originalShopifyName;
-  });
-});
+const isDirty = computed(() => Object.keys(draftNames.value).length > 0
+  || Boolean(editing.value && editText.value.trim() !== editing.value.original));
 
 
 watch(carriers, (newCarriers) => {
@@ -211,62 +209,60 @@ watch(carriers, (newCarriers) => {
   }
 })
 
-// Seed the local edit map whenever either cached source emits. It reads BOTH the store's shipment
-// methods and the shop's carrier shipments, which arrive from IndexedDB independently, and it was
-// previously only invoked after a create — so on a normal page load nothing seeded it and every row
-// compared against an empty local map, rendering the edit input instead of the mapped value.
-watch([productStoreShipmentMethods, shopifyShopsCarrierShipments], () => {
-  initializeLocalMappings();
-}, { deep: true, immediate: true });
-
-function initializeLocalMappings() {
-  const now = Date.now();
-  (productStoreShipmentMethods.value || []).forEach((sm: any) => {
-    // Only initialize for active methods
-    if ((!sm.fromDate || sm.fromDate <= now) && (!sm.thruDate || sm.thruDate > now)) {
-      const key = `${sm.partyId}_${sm.shipmentMethodTypeId}`;
-      const original = shopifyShopsCarrierShipments.value[key];
-      // Reseed anything the USER has not opened for editing. The previous guard skipped rows that
-      // merely LOOKED dirty, which is the state produced when the first seed ran before the carrier
-      // shipments arrived: local was "", the real mapping landed later, and the row was then stuck
-      // in edit mode forever because it could never be reseeded.
-      if (!userEditedKeys.value.has(key)) {
-        localMappings.value[key] = {
-          shopifyShippingMethod: original ? original.shopifyShippingMethod : "",
-          carrierPartyId: sm.partyId,
-          shipmentMethodTypeId: sm.shipmentMethodTypeId
-        };
-      }
-    }
-  });
-}
-
 function getShipmentMethodDesc(shipmentMethodTypeId: string) {
   const shipmentMethodType = shipmentMethodTypes.value.find((type: any) => type.shipmentMethodTypeId === shipmentMethodTypeId);
   return shipmentMethodType ? shipmentMethodType.description : shipmentMethodTypeId;
 }
 
-function isItemDirtyByCarrier(carrierPartyId: string, shipmentMethodTypeId: string) {
-  const key = `${carrierPartyId}_${shipmentMethodTypeId}`;
-  const local = localMappings.value[key];
-  const original = shopifyShopsCarrierShipments.value[key];
-  const originalShopifyName = original ? original.shopifyShippingMethod : "";
-  return local && local.shopifyShippingMethod !== originalShopifyName;
+function methodKey(shipmentMethodTypeId: string) {
+  return `${selectedCarrierPartyId.value}_${shipmentMethodTypeId}`;
 }
 
-function isItemDirty(shipmentMethodTypeId: string) {
-  return isItemDirtyByCarrier(selectedCarrierPartyId.value, shipmentMethodTypeId);
+function savedNames(key: string): string[] {
+  return (shopifyShopsCarrierShipments.value[key] || [])
+    .map((mapping: any) => mapping.shopifyShippingMethod)
+    .filter(Boolean)
+    .sort();
 }
 
-function getShopifyMapping(shipmentMethodTypeId: string) {
-    const key = `${selectedCarrierPartyId.value}_${shipmentMethodTypeId}`;
-    const mapping = shopifyShopsCarrierShipments.value[key];
-    return mapping && mapping.shopifyShippingMethod ? mapping : null;
+function currentNames(key: string): string[] {
+  return draftNames.value[key]?.names ?? savedNames(key);
 }
 
-async function editItem(carrierPartyId: string, shipmentMethodTypeId: string) {
-  editingItemKey.value = `${carrierPartyId}_${shipmentMethodTypeId}`;
-  userEditedKeys.value.add(editingItemKey.value);
+// Every Shopify name the method has with the unsaved changes applied; a method can have several.
+function getShopifyNames(shipmentMethodTypeId: string): string[] {
+  const key = methodKey(shipmentMethodTypeId);
+  return currentNames(key).filter((name) => !(editing.value?.key === key && editing.value.original === name));
+}
+
+function isUnsavedName(shipmentMethodTypeId: string, name: string) {
+  return !savedNames(methodKey(shipmentMethodTypeId)).includes(name);
+}
+
+function getRemovedNames(shipmentMethodTypeId: string): string[] {
+  const key = methodKey(shipmentMethodTypeId);
+  return draftNames.value[key] ? savedNames(key).filter((name) => !draftNames.value[key].names.includes(name)) : [];
+}
+
+function setDraft(shipmentMethodTypeId: string, names: string[]) {
+  const key = methodKey(shipmentMethodTypeId);
+  const next = [...new Set(names)].sort();
+  if(next.join("\u0000") === savedNames(key).join("\u0000")) {
+    delete draftNames.value[key];
+    return;
+  }
+  draftNames.value[key] = { carrierPartyId: selectedCarrierPartyId.value, shipmentMethodTypeId, names: next };
+}
+
+// A Shopify name is one mapping per shop, so it can belong to only one method.
+function methodWithName(name: string, exceptKey: string) {
+  const keys = new Set([...Object.keys(shopifyShopsCarrierShipments.value), ...Object.keys(draftNames.value)]);
+  return [...keys].find((key) => key !== exceptKey && currentNames(key).includes(name));
+}
+
+async function startEdit(shipmentMethodTypeId: string, shopifyName: string) {
+  editing.value = { key: methodKey(shipmentMethodTypeId), shipmentMethodTypeId, original: shopifyName };
+  editText.value = shopifyName;
   await nextTick();
   const input = document.querySelector('ion-input[autofocus]') as any;
   if (input) {
@@ -276,90 +272,75 @@ async function editItem(carrierPartyId: string, shipmentMethodTypeId: string) {
   }
 }
 
-async function saveMapping(shipmentMethodTypeId: string) {
-  const key = `${selectedCarrierPartyId.value}_${shipmentMethodTypeId}`;
-  const mapping = localMappings.value[key];
-  const newMappedKey = (mapping.shopifyShippingMethod || "").trim();
-  const oldMappedKey = getShopifyMapping(shipmentMethodTypeId)?.shopifyShippingMethod || "";
-  mapping.shopifyShippingMethod = newMappedKey;
+// Puts the open text box into the draft; returns false when the name cannot be used.
+function applyEdit() {
+  if(!editing.value) {return true;}
+  const { key, shipmentMethodTypeId, original } = editing.value;
+  const name = editText.value.trim();
 
-  if(newMappedKey === oldMappedKey) {
-    editingItemKey.value = "";
-    return;
+  if(name && name !== original && methodWithName(name, key)) {
+    commonUtil.showToast(translate("This Shopify name is already mapped to another shipment method"));
+    return false;
   }
 
-  emitter.emit("presentLoader");
-  try {
-    // The PK is (shopId, shopifyShippingMethod) and the POST is `create`, so a rename or a clear
-    // deletes the old name rather than updating its row.
-    if(oldMappedKey) {
-      const resp = await shopMutations.deleteCarrierShipment({ shopifyShippingMethod: oldMappedKey }, { refresh: false });
-      if(commonUtil.hasError(resp)) {
-        throw resp.data;
-      }
-    }
-
-    if(newMappedKey) {
-      const resp = await shopMutations.saveCarrierShipment({
-        shipmentMethodTypeId,
-        shopifyShippingMethod: newMappedKey,
-        carrierPartyId: mapping.carrierPartyId
-      }, { refresh: false });
-      if(commonUtil.hasError(resp)) {
-        throw resp.data;
-      }
-    }
-
-    commonUtil.showToast(translate("Mapping updated successfully"));
-    await shopMutations.refreshCarrierShipments();
-    editingItemKey.value = "";
-  } catch (error) {
-    const serverError = commonUtil.getErrorMessage(error);
-    logger.error(error);
-    commonUtil.showToast(`${translate("Failed to update mapping")}. ${serverError}`);
+  editing.value = null;
+  if(name !== original) {
+    setDraft(shipmentMethodTypeId, [...currentNames(key).filter((existing) => existing !== original), ...(name ? [name] : [])]);
   }
-  emitter.emit("dismissLoader");
+  return true;
 }
 
-async function saveAllDirtyMappings() {
-  emitter.emit("presentLoader");
-  const changes = Object.keys(localMappings.value)
-    .map(key => ({
-      mapping: localMappings.value[key],
-      newMappedKey: (localMappings.value[key].shopifyShippingMethod || "").trim(),
-      oldMappedKey: shopifyShopsCarrierShipments.value[key]?.shopifyShippingMethod || ""
-    }))
-    .filter(({ newMappedKey, oldMappedKey }) => newMappedKey !== oldMappedKey);
+function removeName(shipmentMethodTypeId: string, name: string) {
+  setDraft(shipmentMethodTypeId, currentNames(methodKey(shipmentMethodTypeId)).filter((existing) => existing !== name));
+}
 
+function undoRemove(shipmentMethodTypeId: string, name: string) {
+  setDraft(shipmentMethodTypeId, [...currentNames(methodKey(shipmentMethodTypeId)), name]);
+}
+
+// Returns whether everything saved, so leaving the page waits for a save that did not happen.
+async function saveAllDirtyMappings() {
+  if(!applyEdit()) {return false;}
+  let saved = true;
+
+  const drafts = Object.entries(draftNames.value);
+  const removals = drafts.flatMap(([key, draft]) => savedNames(key).filter((name) => !draft.names.includes(name)));
+  const additions = drafts.flatMap(([key, draft]) =>
+    draft.names.filter((name) => !savedNames(key).includes(name)).map((name) => ({ draft, name })));
+
+  emitter.emit("presentLoader");
   try {
     // Every delete lands before any create, so moving a name from one method to another cannot collide
     // with the name's own row.
-    await Promise.all(changes.filter(({ oldMappedKey }) => oldMappedKey).map(async ({ oldMappedKey }) => {
-      const resp = await shopMutations.deleteCarrierShipment({ shopifyShippingMethod: oldMappedKey }, { refresh: false });
+    await Promise.all(removals.map(async (shopifyShippingMethod) => {
+      const resp = await shopMutations.deleteCarrierShipment({ shopifyShippingMethod }, { refresh: false });
       if(commonUtil.hasError(resp)) {
         throw resp.data;
       }
     }));
 
-    await Promise.all(changes.filter(({ newMappedKey }) => newMappedKey).map(async ({ mapping, newMappedKey }) => {
+    await Promise.all(additions.map(async ({ draft, name }) => {
       const resp = await shopMutations.saveCarrierShipment({
-        shipmentMethodTypeId: mapping.shipmentMethodTypeId,
-        shopifyShippingMethod: newMappedKey,
-        carrierPartyId: mapping.carrierPartyId
+        shipmentMethodTypeId: draft.shipmentMethodTypeId,
+        shopifyShippingMethod: name,
+        carrierPartyId: draft.carrierPartyId
       }, { refresh: false });
       if(commonUtil.hasError(resp)) {
         throw resp.data;
       }
     }));
-    changes.forEach(({ mapping, newMappedKey }) => { mapping.shopifyShippingMethod = newMappedKey; });
-    await shopMutations.refreshCarrierShipments();
+    draftNames.value = {};
     commonUtil.showToast(translate("All mappings saved successfully"));
   } catch (error) {
     const serverError = commonUtil.getErrorMessage(error);
     logger.error(error);
     commonUtil.showToast(`${translate("Failed to save some mappings")}. ${serverError}`);
+    saved = false;
   }
+  // Also after a partial failure: what did save then stops showing as unsaved.
+  await shopMutations.refreshCarrierShipments().catch((error: unknown) => logger.error(error));
   emitter.emit("dismissLoader");
+  return saved;
 }
 
 async function confirmLeaveWithDirtyMappings() {
@@ -389,8 +370,7 @@ async function confirmLeaveWithDirtyMappings() {
         {
           text: translate("Save"),
           handler: async () => {
-            await saveAllDirtyMappings();
-            resolve(true);
+            resolve(await saveAllDirtyMappings());
           }
         }
       ]
@@ -541,7 +521,6 @@ async function createShipmentMethod() {
       selectedCarrierPartyId.value = createShipmentCarrierPartyId.value;
     }
     await retryPendingCreateReconciliation();
-    initializeLocalMappings();
     const resultMessage = pendingCreateReconciliationDomains.size
       ? CACHE_RECONCILIATION_ERROR_MESSAGE
       : "Shipment method created successfully";
@@ -580,6 +559,10 @@ async function createShipmentMethod() {
   --padding-start: 0;
   --padding-end: 0;
   text-align: right;
+}
+
+.removed-name ion-label {
+  text-decoration: line-through;
 }
 
 .carrier-label {

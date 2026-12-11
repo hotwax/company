@@ -49,12 +49,12 @@
           </ion-label>
         </ion-item>
         <ion-label>
-          {{ shopifyShopsCarrierShipments[shipmentMethod.partyId + '_' + shipmentMethod.shipmentMethodTypeId]?.carrierPartyId ? shopifyShopsCarrierShipments[shipmentMethod.partyId + '_' + shipmentMethod.shipmentMethodTypeId].carrierPartyId : "-" }}
-          <p>{{ shopifyShopsCarrierShipments[shipmentMethod.partyId + '_' + shipmentMethod.shipmentMethodTypeId] ? shopifyShopsCarrierShipments[shipmentMethod.partyId + '_' + shipmentMethod.shipmentMethodTypeId].carrierPartyId : "-" }}</p>
+          {{ shopifyShopsCarrierShipments[shipmentMethod.partyId + '_' + shipmentMethod.shipmentMethodTypeId]?.[0]?.carrierPartyId || "-" }}
+          <p>{{ shopifyShopsCarrierShipments[shipmentMethod.partyId + '_' + shipmentMethod.shipmentMethodTypeId]?.[0]?.carrierPartyId || "-" }}</p>
         </ion-label>
 
         <ion-label>
-          {{ shopifyShopsCarrierShipments[shipmentMethod.partyId + '_' + shipmentMethod.shipmentMethodTypeId]?.shopifyShippingMethod ? shopifyShopsCarrierShipments[shipmentMethod.partyId + '_' + shipmentMethod.shipmentMethodTypeId].shopifyShippingMethod : "-" }}
+          {{ getShopifyNames(shipmentMethod.partyId, shipmentMethod.shipmentMethodTypeId) || "-" }}
           <p>{{ translate("Shopify Name") }}</p>
         </ion-label>
         
@@ -117,7 +117,14 @@ const {
 } = useProductStoreShippingMethods(netSuiteProductStoreId);
 const hydrated = computed(() =>
   productStoresHydrated.value && shipmentMethodsHydrated.value);
-const { byCarrierAndMethod: shopifyShopsCarrierShipments } = useShopifyCarrierShipments(undefined);
+const { allByCarrierAndMethod: shopifyShopsCarrierShipments } = useShopifyCarrierShipments(undefined);
+
+// Every Shopify name mapped to this carrier and method, across shops; a method can have several.
+function getShopifyNames(carrierPartyId: string, shipmentMethodTypeId: string) {
+  const names = (shopifyShopsCarrierShipments.value[`${carrierPartyId}_${shipmentMethodTypeId}`] || [])
+    .map((mapping: any) => mapping.shopifyShippingMethod);
+  return [...new Set(names)].sort().join(", ");
+}
 
 // The `updatedNetSuiteIds` computed property maps each `mappingKey`(enumId) from `integrationTypeMappings` 
 // to an object containing `mappingValue` and `integrationMappingId`(NETSUITE_SHP_MTHD)

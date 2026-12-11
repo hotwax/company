@@ -46,7 +46,7 @@ vi.mock("@/composables/useSeed", () => ({
 }));
 
 vi.mock("@/composables/useShopify", () => ({
-  useShopifyCarrierShipments: () => ({ byCarrierAndMethod: ref({}), hydrated: ref(true) }),
+  useShopifyCarrierShipments: () => ({ allByCarrierAndMethod: ref({}), hydrated: ref(true) }),
 }));
 
 async function mountView() {

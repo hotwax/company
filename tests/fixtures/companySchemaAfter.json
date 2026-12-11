@@ -33,7 +33,7 @@
     "organizationRelationships": "[partyIdFrom+partyIdTo+roleTypeIdFrom+roleTypeIdTo+partyRelationshipTypeId+fromDate], partyIdFrom, partyIdTo, partyRelationshipTypeId, fromDate, thruDate",
     "shopifyLocations": "[shopId+facilityId], shopId, facilityId, shopifyLocationId",
     "shopifyTypeMappings": "[shopId+mappedTypeId+mappedKey], shopId, mappedTypeId, mappedKey",
-    "shopifyCarrierShipments": "[shopId+carrierPartyId+shipmentMethodTypeId], shopId, carrierPartyId, shipmentMethodTypeId",
+    "shopifyCarrierShipments": "[shopId+shopifyShippingMethod], shopId, carrierPartyId, shipmentMethodTypeId",
     "facilityGroupProductStores": "[facilityGroupId+productStoreId+fromDate], facilityGroupId, productStoreId, fromDate, thruDate",
     "enumGroupMembers": "[enumerationGroupId+enumId+fromDate], enumerationGroupId, enumId",
     "facilityIdentifications": "[facilityId+facilityIdenTypeId+fromDate], facilityId, facilityIdenTypeId, thruDate",
