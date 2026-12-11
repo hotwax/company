@@ -35,7 +35,7 @@ export type ValueSetter =
   | { type: "carrier" }
   | { type: "checkbox" };
 
-export type StoredAs = "mappingRows" | "shopSetting" | "warehouseGroup" | "promotionItem" | "taxRateCode" | "taxAuthorityNexus" | "productItem" | "companyPaymentMethod" | "facilityLocation" | { facilityPlaces: { roleTypeId: string; identificationTypeId: string } } | { facilityIdentification: string };
+export type StoredAs = "mappingRows" | "shopSetting" | "warehouseGroup" | "promotionItem" | "taxRateCode" | "taxAuthorityNexus" | "productItem" | "companyPaymentMethod" | "facilityLocation" | { facilityPartyLink: string } | { facilityPlaces: { roleTypeId: string; identificationTypeId: string } } | { facilityIdentification: string };
 
 export type RowSource =
   | "shipmentMethodTypes"
@@ -251,7 +251,7 @@ export const MAPPING_GROUPS: MappingGroup[] = [
       { kindId: "TAX_VARIANCE_ITEM", field: "NetSuite tax variance item", setter: pick("items"), storedAs: { facilityIdentification: "NETSUITE_TAX_VARIANCE_ITEM" }, optional: true },
       { kindId: "NETSUITE_WAREHOUSE", field: "Ships in NetSuite", setter: checkbox, storedAs: "warehouseGroup" },
       { kindId: "FACILITY_LOCATION", field: "NetSuite location", setter: pick("locations"), storedAs: "facilityLocation", noRemove: true },
-      { kindId: "FACILITY_DEPARTMENT", field: "NetSuite department", setter: pick("departments"), storedAs: { facilityPlaces: { roleTypeId: "DEFAULT_DEPARTMENT", identificationTypeId: "ORDR_ORGN_DPT" } }, optional: true, noRemove: true },
+      { kindId: "FACILITY_DEPARTMENT", field: "NetSuite department", setter: pick("departments"), storedAs: { facilityPartyLink: "DEFAULT_DEPARTMENT" }, optional: true, noRemove: true },
       { kindId: "FACILITY_CUSTOMER", field: "NetSuite customer", setter: typed, storedAs: { facilityPlaces: { roleTypeId: "DEFAULT_B2C_CUSTOMER", identificationTypeId: "FAC_BLKT_CUST" } }, optional: true, noRemove: true }
     ],
     rowSets: [{ source: "physicalFacilities", kindIds: ["FACILITY_TAX_CODE", "TAX_VARIANCE_ITEM", "NETSUITE_WAREHOUSE", "FACILITY_LOCATION", "FACILITY_DEPARTMENT", "FACILITY_CUSTOMER"] }]

@@ -186,7 +186,7 @@ to change to match NetSuite.
 
 How the review works:
 
-1. Company reads four lists from NetSuite: subsidiaries, locations, departments and Global
+1. Company reads three lists from NetSuite: subsidiaries, locations and Global
    Inventory Relationship records. A Global Inventory Relationship record says which company may
    ship from, or take returns at, another company's locations.
 2. Company proposes the OMS setup, and compares it with what the OMS has now.
@@ -197,7 +197,7 @@ How the review works:
 
 | Question, in order | Where the page answers it |
 |---|---|
-| What does NetSuite have? | Four sections: Subsidiaries, Locations, Departments and Location sharing. Each row is one NetSuite record, with its name and id |
+| What does NetSuite have? | Four sections: Subsidiaries, Locations, Departments and Location sharing. Subsidiaries, Locations and Location sharing list NetSuite records. Each row is one NetSuite record, with its name and id |
 | What does the OMS have now? | Each row shows the OMS record beside it, such as a location's owner |
 | What will change? | Each row's status: Matches, New, Differs or Cannot save, with the changes listed on the row |
 | Which NetSuite location is this OMS location? | A "NetSuite ID" choice, on an OMS location that has no NetSuite id |
@@ -224,7 +224,7 @@ the client's own.
 |---|---|---|---|---|
 | Subsidiaries | Name, id, parent, active or not | The organization with that subsidiary id, and its parent | An organization with the roles Internal Organization and Subsidiary, placed in the company tree. A company with companies under it also has the role Parent Organization. An accounting-only subsidiary is marked "Skipped" | Which subsidiaries the client uses |
 | Locations | Name, id, subsidiary, active or not | The OMS location with that NetSuite id, and its owner | The owner is the organization of the location's subsidiary | Which NetSuite location an OMS location is, when it has no NetSuite id |
-| Departments | Name, id, active or not | The organization with that department id | An organization with the roles Internal Organization and Department, under its company | "Use NetSuite" makes or fixes the department organization. A store's own department is set on the Mapping page, Facilities group |
+| Departments | Nothing | Nothing | Nothing | None. The section only links to the Mapping page, Facilities group, where a store's own department is set |
 | Location sharing | The originating company, the inventory company, the locations that may ship, and the locations that may take returns | Nothing | Nothing. Save does not change it | None. The Customer Success Manager reviews each pair |
 
 The warnings, from step 6 of the setup story:
@@ -624,7 +624,7 @@ means the pick modal of NetSuite records. "Type" means the type box.
 | 8 | Order sources | `ORDER_SOURCE` | Each sales channel | The client's order source field | Pick when the field is a custom list, else type. Today's Sales Channel page already has this layout |
 | 9 | Carriers of NetSuite ship methods | `CARRIER_SHIP_METHOD` | Only the saved mappings. A ship method that a shipment carried but that has no carrier does not show | OMS carrier | The pick modal, listing OMS carriers. The create modal adds a ship method by its id. The save refuses a ship method that no shipment from NetSuite carried |
 | 10 | Tracking number patterns | `CARRIER_TRACKING` | Each saved pattern | OMS carrier | The create modal adds a pattern. The chip's close icon removes it |
-| 11, 12, 15 | Facilities | `FACILITY_TAX_CODE`, `TAX_VARIANCE_ITEM`, `NETSUITE_WAREHOUSE`, `FACILITY_LOCATION`, `FACILITY_DEPARTMENT`, `FACILITY_CUSTOMER` | Each physical OMS facility | Columns: tax code, tax variance item, ships in NetSuite, location, department, customer | Pick, pick, checkbox, pick, pick, type. Location, department and customer have no remove: a save changes the id. The department and the customer are kept in two places, one that orders read and one that returns read. The row shows the order value, and the warning "Orders and returns hold different ids. Saving one id sets both." only when both places hold a value and the values differ |
+| 11, 12, 15 | Facilities | `FACILITY_TAX_CODE`, `TAX_VARIANCE_ITEM`, `NETSUITE_WAREHOUSE`, `FACILITY_LOCATION`, `FACILITY_DEPARTMENT`, `FACILITY_CUSTOMER` | Each physical OMS facility | Columns: tax code, tax variance item, ships in NetSuite, location, department, customer | Pick, pick, checkbox, pick, pick, type. Location, department and customer have no remove: a save changes the id. The department is kept only as the facility's live `DEFAULT_DEPARTMENT` link. The customer is kept in two places, one that orders read and one that returns read. The customer row shows the order value, and the warning "Orders and returns hold different ids. Saving one id sets both." only when both places hold a value and the values differ |
 | 14 | Promotions | `PROMOTION` | Each OMS promotion, by its name and id | NetSuite discount item | Pick, from NetSuite's items |
 | 14 | Tax rates | `TAX_RATE` | Each OMS tax rate, shown with its tax area, tax authority and percentage | NetSuite tax code | Pick |
 | 14 | Tax authorities | `TAX_AUTHORITY` | Each OMS tax authority, by its tax area and party | NetSuite nexus | Type. The connector reads no NetSuite list of nexuses |
@@ -668,9 +668,9 @@ when the connector adds it, with the layout above.
 Mappings set on other pages:
 
 - 13 subsidiary: the setup review (4.2). A facility's NetSuite location is also set there.
-- 11 department: the Facilities group sets it, with kind `FACILITY_DEPARTMENT`. One save writes the
-  facility's `DEFAULT_DEPARTMENT` link, which orders read, and its `ORDR_ORGN_DPT` identification,
-  which returns and order lines read. The Departments page is gone.
+- 11 department: the Facilities group sets it, with kind `FACILITY_DEPARTMENT`. The
+  department is only the facility's live `DEFAULT_DEPARTMENT` link to a department party, whose
+  external id is the NetSuite department id. The department organization review is gone.
 - 11 store customer: the Facilities group, with kind `FACILITY_CUSTOMER`, and the Orders setup,
   through `PUT netsuite/ordersSetup/locationCustomers`.
 - 24 Store return settings: each store has its own. This page has no store choice.
@@ -772,7 +772,7 @@ sends them. Reads of NetSuite's lists are the connector's REST paths. Every save
 | Shop selling facility | `shopifyShops` (`shopifyShopId`, `name`), and `integrationTypeMappings` | `PUT netsuite/mappings`, with the shop's `shopifyShopId` as `omsValueId` |
 | Prices include tax | `shopifyShops` (`shopId`, `name`) with `settings`; the mapping is the `SHPFY_TAX_INCLUSIVE` setting | `PUT netsuite/mappings`, with the shop's OMS `shopId` as `omsValueId`. Not the `shopifyShopId` the shop selling facility sends |
 | Carriers of ship methods, tracking patterns | `integrationTypeMappings` of the kind's type; carriers from `parties` with role `CARRIER`. No GraphQL query lists the ship methods seen on shipments, so a ship method with no carrier does not show | `PUT netsuite/mappings`. A new pattern or ship method is a save of a new value. A ship method no shipment carried is refused |
-| Facilities | `facilities` with `facilityType { facilityTypeId parentTypeId }`, kept by page utility 8; `facilityIdentifications` of the two tax types, `ORDR_ORGN_DPT` and `FAC_BLKT_CUST`; `facilityParties` of roles `DEFAULT_DEPARTMENT` and `DEFAULT_B2C_CUSTOMER`, with `party.externalId`, kept when live; the location is the facility's `externalId`; `facilityGroupMembers` of group `NETSUITE_FULFILLMENT` | `PUT netsuite/mappings` |
+| Facilities | `facilities` with `facilityType { facilityTypeId parentTypeId }`, kept by page utility 8; `facilityIdentifications` of the two tax types and `FAC_BLKT_CUST`; `facilityParties` of roles `DEFAULT_DEPARTMENT` and `DEFAULT_B2C_CUSTOMER`, with `party.externalId`, kept when live; the location is the facility's `externalId`; `facilityGroupMembers` of group `NETSUITE_FULFILLMENT` | `PUT netsuite/mappings` |
 | Promotions | `productPromos` (`productPromoId`, `promoName`, `externalId`). The mapping is the promotion's `externalId` | `PUT netsuite/mappings`, with the `productPromoId` as `omsValueId` |
 | Tax rates | `taxAuthorityRateProducts` (`taxAuthorityRateSeqId`, `taxAuthGeoId`, `taxAuthPartyId`, `taxPercentage`, `externalId`). The mapping is the rate's `externalId` | `PUT netsuite/mappings`, with the `taxAuthorityRateSeqId` as `omsValueId` |
 | Tax authorities | `taxAuthorities` (`taxAuthGeoId`, `taxAuthPartyId`, `externalId`). The mapping is the authority's `externalId` | `PUT netsuite/mappings`, with `taxAuthGeoId::taxAuthPartyId` as `omsValueId`, such as `USA_CA::CA_BOE` |
@@ -844,14 +844,14 @@ Opened by the Customer Success Manager, every day.
 6. Save a store's choice of optional steps, and create the store's jobs for them, paused.
 7. Switch a store's jobs on or off, in the order the page sends them, and record who did it and which setup items
    were missing. A job shared by all stores starts once and stops only when no store uses it.
-8. Read the client's NetSuite subsidiaries, locations, departments and Global Inventory
+8. Read the client's NetSuite subsidiaries, locations and Global Inventory
    Relationship records, each as a plain NetSuite list. Each list is one fixed SuiteQL query, not a
    free query. The review (4.2) reads the OMS side through GraphQL.
 9. One check for each record type that says what saving it would change, with the reasons. The
    review (4.2) shows it before saving, and the save runs the same check. "Matches" and "Differs"
    are page utilities. See hotwax/mantle-netsuite-connector#925.
-10. One save for each record, with a reason: a subsidiary's organization, a department's
-    organization, and a location's NetSuite id and owner. Record who saved it, when, and why.
+10. One save for each record, with a reason: a subsidiary's organization
+    and a location's NetSuite id and owner. Record who saved it, when, and why.
 
 Where the subsidiary id lives: on the company's organization, as its NetSuite id. This is ruled.
 The product store's own external id stays only for the old order feed and the transfer order

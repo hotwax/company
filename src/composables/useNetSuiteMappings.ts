@@ -143,6 +143,12 @@ async function serviceProductRows(): Promise<OmsRow[]> {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+async function facilityPartyLinkEntries(roleTypeId: string, now: number): Promise<StoredEntry[]> {
+  const links = await allNodes("facilityParties", "facilityId fromDate thruDate party { externalId }", `roleTypeId:${roleTypeId}`);
+
+  return links.filter(link => isInForce(link, now)).map(link => ({ key: link.facilityId, value: link.party?.externalId ?? "" }));
+}
+
 async function facilityPlaceEntries(roleTypeId: string, identificationTypeId: string, now: number): Promise<StoredEntry[]> {
   const [links, identifications] = await Promise.all([
     allNodes("facilityParties", "facilityId fromDate thruDate party { externalId }", `roleTypeId:${roleTypeId}`),
@@ -179,6 +185,9 @@ async function storedEntriesOf(column: MappingColumn, kind: MappingKind | undefi
   if(column.storedAs === "facilityLocation") {
     const rows = await allNodes("facilities", "facilityId externalId");
     return rows.filter(row => row.externalId).map(row => ({ key: row.facilityId, value: row.externalId }));
+  }
+  if(typeof column.storedAs === "object" && "facilityPartyLink" in column.storedAs) {
+    return facilityPartyLinkEntries(column.storedAs.facilityPartyLink, now);
   }
   if(typeof column.storedAs === "object" && "facilityPlaces" in column.storedAs) {
     return facilityPlaceEntries(column.storedAs.facilityPlaces.roleTypeId, column.storedAs.facilityPlaces.identificationTypeId, now);

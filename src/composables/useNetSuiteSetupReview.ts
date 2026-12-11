@@ -5,13 +5,12 @@ import { serviceState } from "@common/db";
 import { companyDb } from "@/db/companyDb";
 import { resyncDomain } from "@/db/appDbSync";
 import {
-  NETSUITE_REVIEW_DEPARTMENTS_DOMAIN, NETSUITE_REVIEW_LOCATIONS_DOMAIN, NETSUITE_REVIEW_SHARING_DOMAIN, NETSUITE_SUBSIDIARIES_DOMAIN,
+  NETSUITE_REVIEW_LOCATIONS_DOMAIN, NETSUITE_REVIEW_SHARING_DOMAIN, NETSUITE_SUBSIDIARIES_DOMAIN,
 } from "@/config/appSyncConfig";
 import { readableError, useNetSuiteConnection, useNetSuiteSubsidiaries } from "@/composables/useNetSuiteSubsidiaries";
 import { isPhysicalFacility } from "@/utils/netSuiteMappings";
 
 const SUBSIDIARY_REFUSALS_FIXED_BY_HAND = ["MORE_THAN_ONE_ORGANIZATION", "ELIMINATION_HAS_ORGANIZATION"];
-const DEPARTMENT_REFUSALS_NEEDING_ACTION_FIRST = ["MORE_THAN_ONE_ORGANIZATION", "COMPANY_NOT_SET_UP"];
 
 const ROLE_NAMES: Record<string, string> = {
   INTERNAL_ORGANIZATIO: "Internal Organization",
@@ -101,10 +100,8 @@ export function useReviewText() {
 export function useNetSuiteSetupReview() {
   const subsidiaries = reviewList(companyDb.tables.netSuiteSubsidiaries, NETSUITE_SUBSIDIARIES_DOMAIN, "subsidiaryId");
   const locations = reviewList(companyDb.tables.netSuiteReviewLocations, NETSUITE_REVIEW_LOCATIONS_DOMAIN, "netSuiteLocationId");
-  const departments = reviewList(companyDb.tables.netSuiteReviewDepartments, NETSUITE_REVIEW_DEPARTMENTS_DOMAIN, "netSuiteDepartmentId");
   const sharing = reviewList(companyDb.tables.netSuiteReviewSharing, NETSUITE_REVIEW_SHARING_DOMAIN, "relationshipId");
   const { records: facilityRecords } = useLiveEntity<any>(companyDb.tables.netSuiteReviewFacilities);
-  const { records: departmentParties } = useLiveEntity<any>(companyDb.tables.netSuiteReviewDepartmentParties);
   const { records: accountFeatures } = useLiveEntity<any>(companyDb.tables.netSuiteAccountFeatures);
 
   const physicalFacilities = computed(() => facilityRecords.value
@@ -145,23 +142,9 @@ export function useNetSuiteSetupReview() {
     return { differs: differs.sort(byNumericId("subsidiaryId")), byHand: byHand.sort(byNumericId("subsidiaryId")), unused, matching };
   });
 
-  const netSuiteDepartmentIds = computed(() => new Set(departments.rows.value.map((department: any) => department.netSuiteDepartmentId)));
-  const departmentSections = computed(() => {
-    const rows = departments.rows.value;
-    const byHand = rows.filter((row: any) => hasRefusal(row, DEPARTMENT_REFUSALS_NEEDING_ACTION_FIRST));
-    const differs = rows.filter((row: any) => row.changes.length && !row.refusals.length && !byHand.includes(row));
-    const matching = rows.filter((row: any) => !row.changes.length && !row.refusals.length);
-    const unused = rows.filter((row: any) => !differs.includes(row) && !byHand.includes(row) && !matching.includes(row));
-    return { differs, byHand, unused, matching };
-  });
-  const departmentsWithUnknownId = computed(() => departmentParties.value
-    .filter((party: any) => !netSuiteDepartmentIds.value.has(party.externalId))
-    .sort((first: any, second: any) => String(first.partyId).localeCompare(String(second.partyId))));
-
   const actionCounts = computed<Record<string, number>>(() => ({
     subsidiaries: subsidiarySections.value.differs.length + subsidiarySections.value.byHand.length,
     locations: locationSections.value.differs.length + facilitiesWithoutId.value.length,
-    departments: departmentSections.value.differs.length + departmentsWithUnknownId.value.length,
   }));
 
   const { companyName, subsidiaryName } = useNetSuiteSubsidiaries();
@@ -169,15 +152,12 @@ export function useNetSuiteSetupReview() {
   return {
     subsidiaries,
     locations,
-    departments,
     sharing,
     isSharingOff: computed(() => accountFeatures.value.some((feature: any) => feature.featureId === "LOCATION_SHARING" && feature.isEnabled === "N")),
-    departmentsWithUnknownId,
     facilitiesWithoutId,
     isSharedNetSuiteId,
     locationSections,
     subsidiarySections,
-    departmentSections,
     actionCounts,
     companyName,
     subsidiaryName,
@@ -205,7 +185,7 @@ export function refusalText(refusal: { reason: string; message: string }, isPare
 
 const COMPANY_NOT_SET_UP_STATUSES = ["DIFFERS", "DUPLICATE", "NOT_SET_UP"];
 
-export const SETUP_STATUS_DOMAINS = [{ name: NETSUITE_REVIEW_LOCATIONS_DOMAIN }, { name: NETSUITE_REVIEW_DEPARTMENTS_DOMAIN }];
+export const SETUP_STATUS_DOMAINS = [{ name: NETSUITE_REVIEW_LOCATIONS_DOMAIN }];
 
 export function useNetSuiteSetupStatus() {
   const connection = useNetSuiteConnection();
@@ -222,7 +202,7 @@ export function useNetSuiteSetupStatus() {
     if (!subsidiaries.value.length) return "NOT_READ";
     if (companiesNotSetUp.value.length) return "COMPANIES_NOT_SET_UP";
     if (!locations.rows.value.length) return "NOT_CHECKED";
-    if (actionCounts.value.locations || actionCounts.value.departments) return "DIFFERS";
+    if (actionCounts.value.locations) return "DIFFERS";
     return "MATCHES";
   });
 
@@ -236,7 +216,7 @@ export function useNetSuiteSetupStatus() {
     state,
     companiesNotSetUp,
     actionCounts,
-    tabToFix: computed(() => (state.value === "COMPANIES_NOT_SET_UP" ? "subsidiaries" : actionCounts.value.locations ? "locations" : "departments")),
+    tabToFix: computed(() => (state.value === "COMPANIES_NOT_SET_UP" ? "subsidiaries" : "locations")),
     flowWarning: computed<string | undefined>(() => FLOW_WARNINGS[state.value]),
     isCompanyNotSetUp: (subsidiary: any) => COMPANY_NOT_SET_UP_STATUSES.includes(subsidiary?.status),
   };
@@ -253,7 +233,7 @@ export interface ReviewSave {
   summary: string;
 }
 
-const SAVED_REVIEW_DOMAINS = [NETSUITE_SUBSIDIARIES_DOMAIN, NETSUITE_REVIEW_LOCATIONS_DOMAIN, NETSUITE_REVIEW_DEPARTMENTS_DOMAIN];
+const SAVED_REVIEW_DOMAINS = [NETSUITE_SUBSIDIARIES_DOMAIN, NETSUITE_REVIEW_LOCATIONS_DOMAIN];
 
 async function askReason(summaries: string[]): Promise<string | undefined> {
   const alert = await alertController.create({

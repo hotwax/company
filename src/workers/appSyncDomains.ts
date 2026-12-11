@@ -42,7 +42,7 @@ import { netSuiteShipmentStepListDomain } from "./domains/netSuiteShipmentStepLi
 import { netSuiteShipmentsSetupDomain } from "./domains/netSuiteShipmentsSetupDomain";
 import { netSuiteSubsidiariesDomain } from "./domains/netSuiteSubsidiariesDomain";
 import { netSuiteCompanySetupDomain } from "./domains/netSuiteCompanySetupDomain";
-import { netSuiteReviewDepartmentsDomain, netSuiteReviewLocationsDomain, netSuiteReviewSharingDomain } from "./domains/netSuiteSetupReviewDomains";
+import { netSuiteReviewLocationsDomain, netSuiteReviewSharingDomain } from "./domains/netSuiteSetupReviewDomains";
 import { netSuiteSendingListDomain } from "./domains/netSuiteSendingListDomain";
 import { netSuiteOrdersKeyDatesDomain } from "./domains/netSuiteOrdersKeyDatesDomain";
 import { netSuiteOrdersSetupDomain } from "./domains/netSuiteOrdersSetupDomain";
@@ -98,7 +98,6 @@ export const appSyncDomains: SyncDomain[] = [
   netSuiteSubsidiariesDomain,
   netSuiteCompanySetupDomain,
   netSuiteReviewLocationsDomain,
-  netSuiteReviewDepartmentsDomain,
   netSuiteReviewSharingDomain,
   ...referenceDomains,
 ];
