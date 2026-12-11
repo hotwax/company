@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "id": "16319f4e-d951-4bf4-9312-9c2bb7c4221f",
+  "repo": "hotwax/company",
+  "actor": "dt2patel",
+  "toolsSha": "031dfb30293ba307ec64b327dee26077a56fddf7",
+  "action": "replace",
+  "environment": "prod",
+  "version": "v2.10.3,v2.10.2,v2.10.1,v2.9.0,v2.6.0,v2.2.2",
+  "targetDefault": "v2.10.3",
+  "build": [
+    "v2.10.3",
+    "v2.10.2",
+    "v2.10.1",
+    "v2.9.0",
+    "v2.6.0",
+    "v2.2.2"
+  ],
+  "added": [
+    "v2.10.3",
+    "v2.10.2",
+    "v2.10.1",
+    "v2.9.0",
+    "v2.6.0",
+    "v2.2.2"
+  ],
+  "replaced": [],
+  "removed": [],
+  "retained": [
+    "v2.10.3",
+    "v2.10.2",
+    "v2.10.1",
+    "v2.9.0",
+    "v2.6.0",
+    "v2.2.2"
+  ],
+  "previousDefault": null,
+  "nextDefault": "v2.10.3",
+  "rootChanges": true,
+  "confirmation": "PUBLISH TO PRODUCTION",
+  "app": {
+    "id": "company",
+    "repo": "hotwax/company",
+    "name": "company"
+  },
+  "target": {
+    "project": "digital-commerce-71eb8",
+    "site": "hotwax-company",
+    "environment": "prod",
+    "origin": "https://hotwax-company.web.app"
+  },
+  "baseFingerprint": "896319106b1ba12456ba447ed2b9b1591c2068ea0ab235fd0fe763ffa409fd43",
+  "baseRelease": "sites/hotwax-company/channels/live/releases/1796907532860000",
+  "sources": [
+    {
+      "version": "v2.10.3",
+      "appCommit": "60f0ed2d8b496be6d80d02674402f10e3f8c8316",
+      "frameworkCommit": "2d81ce390bc5d45bf926fcea3a4ff5acbdd1254e",
+      "frameworkPin": "v1.13.3",
+      "appId": "COMPANY",
+      "config": {
+        "appId": "COMPANY",
+        "environmentTypeId": "AppEnvDev",
+        "buildVersion": ""
+      }
+    },
+    {
+      "version": "v2.10.2",
+      "appCommit": "9f909396d4946c6e4881575c95eb9d3ad2131ca1",
+      "frameworkCommit": "2d81ce390bc5d45bf926fcea3a4ff5acbdd1254e",
+      "frameworkPin": "v1.13.3",
+      "appId": "COMPANY",
+      "config": {
+        "appId": "COMPANY",
+        "environmentTypeId": "AppEnvDev",
+        "buildVersion": ""
+      }
+    },
+    {
+      "version": "v2.10.1",
+      "appCommit": "143de5652be6b7ef02d795c5bede57828ce67763",
+      "frameworkCommit": "2d81ce390bc5d45bf926fcea3a4ff5acbdd1254e",
+      "frameworkPin": "v1.13.3",
+      "appId": "COMPANY",
+      "config": {
+        "appId": "COMPANY",
+        "environmentTypeId": "AppEnvDev",
+        "buildVersion": ""
+      }
+    },
+    {
+      "version": "v2.9.0",
+      "appCommit": "2132a58898b3dcf672a6674b39d4353ad5f7bb49",
+      "frameworkCommit": "1b7caf1df647fdb229e7aba365a7716a07635ccf",
+      "frameworkPin": "1b7caf1df647fdb229e7aba365a7716a07635ccf",
+      "appId": "COMPANY",
+      "config": {
+        "appId": "COMPANY",
+        "environmentTypeId": "AppEnvDev",
+        "buildVersion": ""
+      }
+    },
+    {
+      "version": "v2.6.0",
+      "appCommit": "a08c61fdbfdb89ab966926aeb200bc89c47b6399",
+      "frameworkCommit": "2e4a524fca7bf4c913e43124b5a76bff5c6ecb98",
+      "frameworkPin": "v1.8.0",
+      "appId": "COMPANY",
+      "config": {
+        "appId": "COMPANY",
+        "environmentTypeId": "AppEnvDev",
+        "buildVersion": ""
+      }
+    },
+    {
+      "version": "v2.2.2",
+      "appCommit": "26f4dd7bcd6094af91ddb16938df09e7fdf5c5d0",
+      "frameworkCommit": "1cd78810a727e2b92224bec247f8dc08680e5227",
+      "frameworkPin": "v1.5.0",
+      "appId": "COMPANY",
+      "config": {
+        "appId": "COMPANY",
+        "environmentTypeId": "AppEnvDev",
+        "buildVersion": ""
+      }
+    }
+  ],
+  "sourceCommits": [
+    {
+      "version": "v2.10.3",
+      "appCommit": "60f0ed2d8b496be6d80d02674402f10e3f8c8316",
+      "frameworkCommit": "2d81ce390bc5d45bf926fcea3a4ff5acbdd1254e",
+      "frameworkPin": "v1.13.3",
+      "appId": "COMPANY"
+    },
+    {
+      "version": "v2.10.2",
+      "appCommit": "9f909396d4946c6e4881575c95eb9d3ad2131ca1",
+      "frameworkCommit": "2d81ce390bc5d45bf926fcea3a4ff5acbdd1254e",
+      "frameworkPin": "v1.13.3",
+      "appId": "COMPANY"
+    },
+    {
+      "version": "v2.10.1",
+      "appCommit": "143de5652be6b7ef02d795c5bede57828ce67763",
+      "frameworkCommit": "2d81ce390bc5d45bf926fcea3a4ff5acbdd1254e",
+      "frameworkPin": "v1.13.3",
+      "appId": "COMPANY"
+    },
+    {
+      "version": "v2.9.0",
+      "appCommit": "2132a58898b3dcf672a6674b39d4353ad5f7bb49",
+      "frameworkCommit": "1b7caf1df647fdb229e7aba365a7716a07635ccf",
+      "frameworkPin": "1b7caf1df647fdb229e7aba365a7716a07635ccf",
+      "appId": "COMPANY"
+    },
+    {
+      "version": "v2.6.0",
+      "appCommit": "a08c61fdbfdb89ab966926aeb200bc89c47b6399",
+      "frameworkCommit": "2e4a524fca7bf4c913e43124b5a76bff5c6ecb98",
+      "frameworkPin": "v1.8.0",
+      "appId": "COMPANY"
+    },
+    {
+      "version": "v2.2.2",
+      "appCommit": "26f4dd7bcd6094af91ddb16938df09e7fdf5c5d0",
+      "frameworkCommit": "1cd78810a727e2b92224bec247f8dc08680e5227",
+      "frameworkPin": "v1.5.0",
+      "appId": "COMPANY"
+    }
+  ],
+  "createdAt": "2026-12-11T18:56:10.677Z",
+  "expiresAt": "2026-12-11T19:56:10.677Z",
+  "writable": true,
+  "warnings": [
+    "Users of the main URL receive v2.10.3. The site afterwards serves only v2.10.3, v2.10.2, v2.10.1, v2.9.0, v2.6.0, v2.2.2."
+  ]
+}
